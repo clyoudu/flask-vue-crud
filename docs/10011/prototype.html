@@ -1,0 +1,968 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>书籍管理 · 图书系统</title>
+<style>
+  :root {
+    --sidebar-bg: #1f3a34;
+    --sidebar-active: #2f5c52;
+    --primary: #256d5b;
+    --primary-dark: #1d5647;
+    --danger: #c0392b;
+    --danger-dark: #a93226;
+    --text: #26332f;
+    --muted: #6b7a75;
+    --border: #dde4e1;
+    --bg: #f4f6f5;
+    --table-head: #eef3f1;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: "PingFang SC", "Microsoft YaHei", "Helvetica Neue", Arial, sans-serif;
+    color: var(--text);
+    background: var(--bg);
+    font-size: 14px;
+  }
+  .layout { display: flex; min-height: 100vh; }
+  .sidebar {
+    width: 220px;
+    background: var(--sidebar-bg);
+    color: #dbe7e3;
+    flex: 0 0 220px;
+  }
+  .brand {
+    padding: 20px 18px;
+    font-size: 17px;
+    font-weight: 600;
+    letter-spacing: .5px;
+    color: #fff;
+    border-bottom: 1px solid rgba(255,255,255,.1);
+  }
+  .menu-group { padding: 12px 0; }
+  .menu-title {
+    padding: 10px 18px;
+    font-size: 12px;
+    color: #9fb5ae;
+    letter-spacing: 1px;
+  }
+  .menu-item {
+    display: block;
+    padding: 11px 18px 11px 28px;
+    color: #cfe0da;
+    text-decoration: none;
+    border-left: 3px solid transparent;
+  }
+  .menu-item.active {
+    background: var(--sidebar-active);
+    color: #fff;
+    border-left-color: #7fd1b9;
+  }
+  .main { flex: 1; min-width: 0; padding: 20px 24px 40px; }
+  .page-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 16px;
+  }
+  .page-head h1 { margin: 0; font-size: 20px; font-weight: 600; }
+  .page-head .sub { color: var(--muted); font-size: 12px; margin-top: 4px; }
+  .card {
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 16px;
+    margin-bottom: 14px;
+  }
+  .search-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(160px, 1fr)) auto;
+    gap: 12px;
+    align-items: end;
+  }
+  .field label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 5px; }
+  .field input, .field select {
+    width: 100%;
+    height: 34px;
+    padding: 0 10px;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    font-size: 13px;
+    background: #fff;
+    color: var(--text);
+  }
+  .field input:focus, .field select:focus { outline: 2px solid rgba(37,109,91,.18); border-color: var(--primary); }
+  .search-actions { display: flex; gap: 8px; }
+  .btn {
+    height: 34px;
+    padding: 0 14px;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    background: #fff;
+    color: var(--text);
+    cursor: pointer;
+    font-size: 13px;
+    white-space: nowrap;
+  }
+  .btn:hover { border-color: #b9c8c3; }
+  .btn:disabled { opacity: .45; cursor: not-allowed; }
+  .btn-primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+  .btn-primary:hover { background: var(--primary-dark); border-color: var(--primary-dark); }
+  .btn-danger { background: var(--danger); border-color: var(--danger); color: #fff; }
+  .btn-danger:hover { background: var(--danger-dark); border-color: var(--danger-dark); }
+  .btn-link {
+    border: none; background: none; color: var(--primary);
+    padding: 4px 6px; height: auto; font-size: 13px;
+  }
+  .btn-link:hover { text-decoration: underline; }
+  .btn-link.danger { color: var(--danger); }
+  .toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 10px;
+  }
+  .toolbar-left { display: flex; align-items: center; gap: 10px; }
+  .selected-tip { color: var(--muted); font-size: 12px; }
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; min-width: 980px; }
+  thead th {
+    background: var(--table-head);
+    text-align: left;
+    font-weight: 600;
+    font-size: 13px;
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+  }
+  tbody td {
+    padding: 10px 12px;
+    border-bottom: 1px solid #edf1ef;
+    vertical-align: middle;
+  }
+  tbody tr:hover { background: #fafcfb; }
+  .col-check { width: 40px; }
+  .col-actions { white-space: nowrap; }
+  .badge {
+    display: inline-block;
+    padding: 2px 9px;
+    border-radius: 10px;
+    font-size: 12px;
+    line-height: 18px;
+  }
+  .badge-normal { background: #e3f4ec; color: #1d7554; }
+  .badge-disabled { background: #eceeed; color: #6d7a76; }
+  .empty {
+    padding: 46px 0;
+    text-align: center;
+    color: var(--muted);
+  }
+  .footer-count { color: var(--muted); font-size: 12px; padding-top: 12px; }
+  .modal-mask {
+    position: fixed;
+    inset: 0;
+    background: rgba(20, 30, 27, .45);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    z-index: 50;
+  }
+  .modal-mask.show { display: flex; }
+  .modal {
+    width: 560px;
+    max-width: 100%;
+    max-height: 90vh;
+    overflow-y: auto;
+    background: #fff;
+    border-radius: 8px;
+    box-shadow: 0 18px 50px rgba(0,0,0,.25);
+  }
+  .modal.small { width: 420px; }
+  .modal-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 20px;
+    border-bottom: 1px solid var(--border);
+  }
+  .modal-head h2 { margin: 0; font-size: 16px; font-weight: 600; }
+  .modal-close { border: none; background: none; font-size: 20px; line-height: 1; cursor: pointer; color: var(--muted); }
+  .modal-body { padding: 18px 20px; }
+  .modal-foot {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    padding: 14px 20px;
+    border-top: 1px solid var(--border);
+  }
+  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 16px; }
+  .form-grid .full { grid-column: 1 / -1; }
+  .err { color: var(--danger); font-size: 12px; min-height: 16px; margin-top: 4px; }
+  .hint { color: var(--muted); font-size: 12px; margin-top: 4px; }
+  .confirm-text { white-space: pre-line; line-height: 1.7; }
+  .toast {
+    position: fixed;
+    top: 18px;
+    right: 18px;
+    background: #26332f;
+    color: #fff;
+    padding: 10px 16px;
+    border-radius: 5px;
+    font-size: 13px;
+    box-shadow: 0 8px 24px rgba(0,0,0,.2);
+    opacity: 0;
+    transform: translateY(-8px);
+    transition: all .2s ease;
+    z-index: 100;
+    pointer-events: none;
+  }
+  .toast.show { opacity: 1; transform: translateY(0); }
+  @media (max-width: 1080px) {
+    .search-grid { grid-template-columns: repeat(2, minmax(160px, 1fr)); }
+    .search-actions { grid-column: 1 / -1; }
+  }
+</style>
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="brand">图书系统</div>
+    <nav class="menu-group">
+      <div class="menu-title">图书业务</div>
+      <a class="menu-item" href="#" onclick="return false;">图书概览</a>
+      <a class="menu-item active" href="#" onclick="return false;">书籍管理</a>
+    </nav>
+  </aside>
+
+  <main class="main">
+    <div class="page-head">
+      <div>
+        <h1>书籍管理</h1>
+        <div class="sub">维护书籍信息，管理借出与还回</div>
+      </div>
+      <button class="btn btn-primary" id="btn-add">新增图书</button>
+    </div>
+
+    <section class="card">
+      <div class="search-grid">
+        <div class="field">
+          <label for="q-title">书名</label>
+          <input id="q-title" type="text" placeholder="请输入书名" autocomplete="off">
+        </div>
+        <div class="field">
+          <label for="q-isbn">ISBN</label>
+          <input id="q-isbn" type="text" placeholder="请输入 ISBN" autocomplete="off">
+        </div>
+        <div class="field">
+          <label for="q-status">状态</label>
+          <select id="q-status">
+            <option value="">全部</option>
+            <option value="normal">正常</option>
+            <option value="disabled">禁用</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="q-date-from">出版时间</label>
+          <div style="display:flex;gap:6px;align-items:center;">
+            <input id="q-date-from" type="date" aria-label="出版时间起始">
+            <span style="color:var(--muted)">至</span>
+            <input id="q-date-to" type="date" aria-label="出版时间结束">
+          </div>
+        </div>
+        <div class="search-actions">
+          <button class="btn btn-primary" id="btn-search">搜索</button>
+          <button class="btn" id="btn-reset">重置</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="toolbar">
+        <div class="toolbar-left">
+          <button class="btn btn-danger" id="btn-batch-delete" disabled>批量删除</button>
+          <span class="selected-tip" id="selected-tip">已选 0 项</span>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th class="col-check"><input type="checkbox" id="check-all" aria-label="全选"></th>
+              <th>书名</th>
+              <th>ISBN</th>
+              <th>作者</th>
+              <th>出版社</th>
+              <th>出版时间</th>
+              <th>状态</th>
+              <th>总数</th>
+              <th>在库数</th>
+              <th class="col-actions">操作</th>
+            </tr>
+          </thead>
+          <tbody id="book-tbody"></tbody>
+        </table>
+        <div class="empty" id="empty-state" style="display:none;">暂无数据</div>
+      </div>
+      <div class="footer-count" id="footer-count">共 0 条</div>
+    </section>
+  </main>
+</div>
+
+<!-- 新增/修改表单 -->
+<div class="modal-mask" id="form-modal">
+  <div class="modal">
+    <div class="modal-head">
+      <h2 id="form-title">新增图书</h2>
+      <button class="modal-close" data-close="form-modal" aria-label="关闭">&times;</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-grid">
+        <div class="full">
+          <div class="field">
+            <label for="f-title">书名 <span style="color:var(--danger)">*</span></label>
+            <input id="f-title" type="text" maxlength="50" placeholder="长度 1-50">
+          </div>
+          <div class="err" id="err-title"></div>
+        </div>
+        <div class="full">
+          <div class="field">
+            <label for="f-isbn">ISBN <span style="color:var(--danger)">*</span></label>
+            <input id="f-isbn" type="text" maxlength="20" placeholder="ISBN-10 或 ISBN-13，支持连字符">
+          </div>
+          <div class="err" id="err-isbn"></div>
+        </div>
+        <div>
+          <div class="field">
+            <label for="f-author">作者 <span style="color:var(--danger)">*</span></label>
+            <input id="f-author" type="text" maxlength="50" placeholder="长度 1-50">
+          </div>
+          <div class="err" id="err-author"></div>
+        </div>
+        <div>
+          <div class="field">
+            <label for="f-publisher">出版社 <span style="color:var(--danger)">*</span></label>
+            <input id="f-publisher" type="text" maxlength="50" placeholder="长度 1-50">
+          </div>
+          <div class="err" id="err-publisher"></div>
+        </div>
+        <div>
+          <div class="field">
+            <label for="f-publish-date">出版时间</label>
+            <input id="f-publish-date" type="date">
+          </div>
+          <div class="err" id="err-publishDate"></div>
+        </div>
+        <div>
+          <div class="field">
+            <label for="f-status">状态 <span style="color:var(--danger)">*</span></label>
+            <select id="f-status">
+              <option value="normal">正常</option>
+              <option value="disabled">禁用</option>
+            </select>
+          </div>
+          <div class="err" id="err-status"></div>
+        </div>
+        <div>
+          <div class="field">
+            <label for="f-total">总数 <span style="color:var(--danger)">*</span></label>
+            <input id="f-total" type="number" min="1" step="1" value="1">
+          </div>
+          <div class="err" id="err-total"></div>
+        </div>
+        <div>
+          <div class="field">
+            <label for="f-available">在库数 <span style="color:var(--danger)">*</span></label>
+            <input id="f-available" type="number" min="0" step="1" value="1">
+          </div>
+          <div class="err" id="err-available"></div>
+        </div>
+      </div>
+      <div class="hint" id="form-hint"></div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn" data-close="form-modal">取消</button>
+      <button class="btn btn-primary" id="btn-save-book">确定</button>
+    </div>
+  </div>
+</div>
+
+<!-- 借出 -->
+<div class="modal-mask" id="borrow-modal">
+  <div class="modal small">
+    <div class="modal-head">
+      <h2>借出图书</h2>
+      <button class="modal-close" data-close="borrow-modal" aria-label="关闭">&times;</button>
+    </div>
+    <div class="modal-body">
+      <p class="hint" id="borrow-book-info" style="margin-top:0;"></p>
+      <div class="field">
+        <label for="borrow-qty">借出数量</label>
+        <input id="borrow-qty" type="number" min="1" step="1" value="1">
+      </div>
+      <div class="err" id="err-borrow"></div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn" data-close="borrow-modal">取消</button>
+      <button class="btn btn-primary" id="btn-confirm-borrow">确定</button>
+    </div>
+  </div>
+</div>
+
+<!-- 还回 -->
+<div class="modal-mask" id="return-modal">
+  <div class="modal small">
+    <div class="modal-head">
+      <h2>还回图书</h2>
+      <button class="modal-close" data-close="return-modal" aria-label="关闭">&times;</button>
+    </div>
+    <div class="modal-body">
+      <p class="hint" id="return-book-info" style="margin-top:0;"></p>
+      <div class="field">
+        <label for="return-qty">还回数量</label>
+        <input id="return-qty" type="number" min="1" step="1" value="1">
+      </div>
+      <div class="err" id="err-return"></div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn" data-close="return-modal">取消</button>
+      <button class="btn btn-primary" id="btn-confirm-return">确定</button>
+    </div>
+  </div>
+</div>
+
+<!-- 通用确认 -->
+<div class="modal-mask" id="confirm-modal">
+  <div class="modal small">
+    <div class="modal-head">
+      <h2 id="confirm-title">确认</h2>
+      <button class="modal-close" data-close="confirm-modal" aria-label="关闭">&times;</button>
+    </div>
+    <div class="modal-body">
+      <div class="confirm-text" id="confirm-body"></div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn" data-close="confirm-modal">取消</button>
+      <button class="btn btn-danger" id="btn-confirm-ok">确定</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function () {
+  'use strict';
+
+  var books = [
+    { id: 'b1', title: 'Python 编程：从入门到实践', isbn: '9787115428028', author: 'Eric Matthes', publisher: '人民邮电出版社', publishDate: '2016-07-01', status: 'normal', total: 5, available: 5 },
+    { id: 'b2', title: '流畅的 Python', isbn: '9787111213826', author: 'Luciano Ramalho', publisher: '人民邮电出版社', publishDate: '2017-05-01', status: 'normal', total: 3, available: 1 },
+    { id: 'b3', title: '活着', isbn: '9787506365437', author: '余华', publisher: '作家出版社', publishDate: '2012-08-01', status: 'normal', total: 2, available: 0 },
+    { id: 'b4', title: 'C 程序设计语言', isbn: '0131103628', author: 'Brian W. Kernighan', publisher: 'Prentice Hall', publishDate: '1988-03-22', status: 'disabled', total: 1, available: 1 },
+    { id: 'b5', title: '深入理解计算机系统', isbn: '0306406152', author: 'Randal E. Bryant', publisher: '机械工业出版社', publishDate: '2016-11-01', status: 'normal', total: 4, available: 2 },
+    { id: 'b6', title: '红楼梦', isbn: '9787020002207', author: '曹雪芹', publisher: '人民文学出版社', publishDate: '1996-12-01', status: 'normal', total: 2, available: 2 },
+    { id: 'b7', title: '百年孤独', isbn: '9787544253994', author: '加西亚·马尔克斯', publisher: '南海出版公司', publishDate: '', status: 'normal', total: 1, available: 1 },
+    { id: 'b8', title: 'JavaScript 高级程序设计', isbn: '9787108009821', author: 'Nicholas C. Zakas', publisher: '人民邮电出版社', publishDate: '2020-06-01', status: 'disabled', total: 3, available: 3 }
+  ];
+
+  var state = {
+    filters: { title: '', isbn: '', status: '', dateFrom: '', dateTo: '' },
+    selected: new Set(),
+    editingId: null,
+    borrowId: null,
+    returnId: null,
+    confirmHandler: null
+  };
+
+  var toastTimer = null;
+
+  function $(id) { return document.getElementById(id); }
+
+  function esc(value) {
+    return String(value == null ? '' : value).replace(/[&<>"']/g, function (ch) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch];
+    });
+  }
+
+  function toast(message) {
+    var el = $('toast');
+    el.textContent = message;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { el.classList.remove('show'); }, 2400);
+  }
+
+  function normalizeIsbn(value) {
+    return String(value || '').replace(/[\s-]/g, '').toUpperCase();
+  }
+
+  function isValidIsbn10(isbn) {
+    if (!/^\d{9}[\dX]$/.test(isbn)) return false;
+    var sum = 0;
+    for (var i = 0; i < 10; i++) {
+      var ch = isbn.charAt(i);
+      var digit = ch === 'X' ? 10 : Number(ch);
+      sum += digit * (10 - i);
+    }
+    return sum % 11 === 0;
+  }
+
+  function isValidIsbn13(isbn) {
+    if (!/^\d{13}$/.test(isbn)) return false;
+    var sum = 0;
+    for (var i = 0; i < 13; i++) {
+      sum += Number(isbn.charAt(i)) * (i % 2 === 0 ? 1 : 3);
+    }
+    return sum % 10 === 0;
+  }
+
+  function isValidIsbn(isbn) {
+    return isValidIsbn10(isbn) || isValidIsbn13(isbn);
+  }
+
+  function lentOf(book) {
+    return book.total - book.available;
+  }
+
+  function getBook(id) {
+    for (var i = 0; i < books.length; i++) {
+      if (books[i].id === id) return books[i];
+    }
+    return null;
+  }
+
+  function matchesFilters(book) {
+    var f = state.filters;
+    if (f.title) {
+      var keyword = f.title.trim().toLowerCase();
+      if (keyword && book.title.toLowerCase().indexOf(keyword) === -1) return false;
+    }
+    if (f.isbn) {
+      var isbn = normalizeIsbn(f.isbn);
+      if (isbn && normalizeIsbn(book.isbn) !== isbn) return false;
+    }
+    if (f.status && book.status !== f.status) return false;
+    if (f.dateFrom || f.dateTo) {
+      if (!book.publishDate) return false;
+      if (f.dateFrom && book.publishDate < f.dateFrom) return false;
+      if (f.dateTo && book.publishDate > f.dateTo) return false;
+    }
+    return true;
+  }
+
+  function filteredBooks() {
+    return books.filter(matchesFilters);
+  }
+
+  function render() {
+    var tbody = $('book-tbody');
+    var list = filteredBooks();
+    tbody.innerHTML = '';
+    $('empty-state').style.display = list.length === 0 ? 'block' : 'none';
+
+    list.forEach(function (book) {
+      var tr = document.createElement('tr');
+      var checked = state.selected.has(book.id);
+      var borrowDisabled = book.available <= 0 || book.status === 'disabled';
+      var returnDisabled = book.available >= book.total;
+      tr.innerHTML =
+        '<td class="col-check"><input type="checkbox" class="row-check" data-id="' + esc(book.id) + '"' + (checked ? ' checked' : '') + ' aria-label="选择 ' + esc(book.title) + '"></td>' +
+        '<td>' + esc(book.title) + '</td>' +
+        '<td>' + esc(book.isbn) + '</td>' +
+        '<td>' + esc(book.author) + '</td>' +
+        '<td>' + esc(book.publisher) + '</td>' +
+        '<td>' + esc(book.publishDate || '-') + '</td>' +
+        '<td><span class="badge ' + (book.status === 'normal' ? 'badge-normal' : 'badge-disabled') + '">' + (book.status === 'normal' ? '正常' : '禁用') + '</span></td>' +
+        '<td>' + book.total + '</td>' +
+        '<td>' + book.available + '</td>' +
+        '<td class="col-actions">' +
+          '<button class="btn-link" data-action="edit" data-id="' + esc(book.id) + '">修改</button>' +
+          '<button class="btn-link danger" data-action="delete" data-id="' + esc(book.id) + '">删除</button>' +
+          '<button class="btn-link" data-action="borrow" data-id="' + esc(book.id) + '"' + (borrowDisabled ? ' disabled' : '') + '>借出</button>' +
+          '<button class="btn-link" data-action="return" data-id="' + esc(book.id) + '"' + (returnDisabled ? ' disabled' : '') + '>还回</button>' +
+        '</td>';
+      tbody.appendChild(tr);
+    });
+
+    syncSelectionUi(list);
+    $('footer-count').textContent = '共 ' + list.length + ' 条';
+  }
+
+  function syncSelectionUi(list) {
+    var visible = list || filteredBooks();
+    var selectedVisible = visible.filter(function (b) { return state.selected.has(b.id); }).length;
+    $('selected-tip').textContent = '已选 ' + state.selected.size + ' 项';
+    $('btn-batch-delete').disabled = state.selected.size === 0;
+    var checkAll = $('check-all');
+    checkAll.checked = visible.length > 0 && selectedVisible === visible.length;
+    checkAll.indeterminate = selectedVisible > 0 && selectedVisible < visible.length;
+  }
+
+  function openModal(id) { $(id).classList.add('show'); }
+  function closeModal(id) { $(id).classList.remove('show'); }
+
+  function clearErrors(prefix) {
+    ['title', 'isbn', 'author', 'publisher', 'publishDate', 'status', 'total', 'available'].forEach(function (key) {
+      var el = $( 'err-' + key);
+      if (el) el.textContent = '';
+    });
+    var extra = $(prefix);
+    if (extra) extra.textContent = '';
+  }
+
+  function setError(key, message) {
+    var el = $('err-' + key);
+    if (el) el.textContent = message;
+  }
+
+  function resetForm() {
+    $('f-title').value = '';
+    $('f-isbn').value = '';
+    $('f-author').value = '';
+    $('f-publisher').value = '';
+    $('f-publish-date').value = '';
+    $('f-status').value = 'normal';
+    $('f-total').value = '1';
+    $('f-available').value = '1';
+    $('f-isbn').disabled = false;
+    $('form-hint').textContent = '';
+    clearErrors('err-borrow');
+  }
+
+  function openAddForm() {
+    state.editingId = null;
+    resetForm();
+    $('form-title').textContent = '新增图书';
+    openModal('form-modal');
+    $('f-title').focus();
+  }
+
+  function openEditForm(id) {
+    var book = getBook(id);
+    if (!book) return;
+    state.editingId = id;
+    resetForm();
+    $('form-title').textContent = '修改图书';
+    $('f-title').value = book.title;
+    $('f-isbn').value = book.isbn;
+    $('f-isbn').disabled = true;
+    $('f-author').value = book.author;
+    $('f-publisher').value = book.publisher;
+    $('f-publish-date').value = book.publishDate || '';
+    $('f-status').value = book.status;
+    $('f-total').value = String(book.total);
+    $('f-available').value = String(book.available);
+    $('form-hint').textContent = '已借出 ' + lentOf(book) + ' 本，总数不能小于该数量；ISBN 不可修改。';
+    openModal('form-modal');
+    $('f-title').focus();
+  }
+
+  function validateBookForm() {
+    clearErrors();
+    var isEdit = state.editingId !== null;
+    var current = isEdit ? getBook(state.editingId) : null;
+    var data = {
+      title: $('f-title').value.trim(),
+      isbnRaw: $('f-isbn').value,
+      author: $('f-author').value.trim(),
+      publisher: $('f-publisher').value.trim(),
+      publishDate: $('f-publish-date').value,
+      status: $('f-status').value,
+      total: $('f-total').value,
+      available: $('f-available').value
+    };
+    var ok = true;
+
+    if (!data.title) { setError('title', '请输入书名'); ok = false; }
+    else if (data.title.length > 50) { setError('title', '书名长度需为 1-50'); ok = false; }
+
+    var isbn = normalizeIsbn(data.isbnRaw);
+    if (!isEdit) {
+      if (!isbn) { setError('isbn', '请输入 ISBN'); ok = false; }
+      else if (!isValidIsbn(isbn)) { setError('isbn', 'ISBN 格式不正确'); ok = false; }
+      else {
+        var duplicated = books.some(function (b) {
+          return b.id !== state.editingId && normalizeIsbn(b.isbn) === isbn;
+        });
+        if (duplicated) { setError('isbn', 'ISBN 已存在'); ok = false; }
+      }
+    }
+
+    if (!data.author) { setError('author', '请输入作者'); ok = false; }
+    else if (data.author.length > 50) { setError('author', '作者长度需为 1-50'); ok = false; }
+
+    if (!data.publisher) { setError('publisher', '请输入出版社'); ok = false; }
+    else if (data.publisher.length > 50) { setError('publisher', '出版社长度需为 1-50'); ok = false; }
+
+    if (data.publishDate && !/^\d{4}-\d{2}-\d{2}$/.test(data.publishDate)) {
+      setError('publishDate', '出版时间格式应为 YYYY-MM-DD');
+      ok = false;
+    }
+
+    if (data.status !== 'normal' && data.status !== 'disabled') {
+      setError('status', '请选择状态');
+      ok = false;
+    }
+
+    var total = Number(data.total);
+    if (!/^\d+$/.test(String(data.total)) || !Number.isInteger(total) || total < 1) {
+      setError('total', '总数必须为不小于 1 的整数');
+      ok = false;
+    }
+
+    var available = Number(data.available);
+    if (!/^\d+$/.test(String(data.available)) || !Number.isInteger(available) || available < 0) {
+      setError('available', '在库数必须为不小于 0 的整数');
+      ok = false;
+    } else if (ok && Number.isInteger(total) && available > total) {
+      setError('available', '在库数必须为 0 到总数之间的整数');
+      ok = false;
+    }
+
+    if (ok && isEdit && current) {
+      var lent = lentOf(current);
+      if (total < lent) {
+        setError('total', '总数不能小于已借出数（' + lent + '）');
+        ok = false;
+      }
+    }
+
+    return ok ? {
+      title: data.title,
+      isbn: isEdit ? current.isbn : isbn,
+      author: data.author,
+      publisher: data.publisher,
+      publishDate: data.publishDate || '',
+      status: data.status,
+      total: total,
+      available: available
+    } : null;
+  }
+
+  function saveBook() {
+    var payload = validateBookForm();
+    if (!payload) return;
+    if (state.editingId) {
+      var book = getBook(state.editingId);
+      if (!book) return;
+      book.title = payload.title;
+      book.author = payload.author;
+      book.publisher = payload.publisher;
+      book.publishDate = payload.publishDate;
+      book.status = payload.status;
+      book.total = payload.total;
+      book.available = payload.available;
+      toast('修改成功');
+    } else {
+      books.push({
+        id: 'b' + Date.now() + Math.floor(Math.random() * 1000),
+        title: payload.title,
+        isbn: payload.isbn,
+        author: payload.author,
+        publisher: payload.publisher,
+        publishDate: payload.publishDate,
+        status: payload.status,
+        total: payload.total,
+        available: payload.available
+      });
+      toast('新增成功');
+    }
+    closeModal('form-modal');
+    render();
+  }
+
+  function openBorrow(id) {
+    var book = getBook(id);
+    if (!book || book.available <= 0 || book.status === 'disabled') return;
+    state.borrowId = id;
+    $('borrow-book-info').textContent = '《' + book.title + '》 ' + book.isbn + '，当前在库 ' + book.available + ' 本，最多可借 ' + book.available + ' 本。';
+    $('borrow-qty').value = '1';
+    $('borrow-qty').max = String(book.available);
+    $('err-borrow').textContent = '';
+    openModal('borrow-modal');
+    $('borrow-qty').focus();
+  }
+
+  function confirmBorrow() {
+    var book = getBook(state.borrowId);
+    if (!book) return;
+    var raw = $('borrow-qty').value;
+    var qty = Number(raw);
+    if (!/^\d+$/.test(String(raw)) || !Number.isInteger(qty) || qty < 1) {
+      $('err-borrow').textContent = '借出数量必须为不小于 1 的整数';
+      return;
+    }
+    if (qty > book.available) {
+      $('err-borrow').textContent = '借出数量不能超过在库数（' + book.available + '）';
+      return;
+    }
+    book.available -= qty;
+    closeModal('borrow-modal');
+    toast('借出成功');
+    render();
+  }
+
+  function openReturn(id) {
+    var book = getBook(id);
+    if (!book || book.available >= book.total) return;
+    var lent = lentOf(book);
+    state.returnId = id;
+    $('return-book-info').textContent = '《' + book.title + '》 ' + book.isbn + '，已借出 ' + lent + ' 本，最多可还 ' + lent + ' 本。';
+    $('return-qty').value = '1';
+    $('return-qty').max = String(lent);
+    $('err-return').textContent = '';
+    openModal('return-modal');
+    $('return-qty').focus();
+  }
+
+  function confirmReturn() {
+    var book = getBook(state.returnId);
+    if (!book) return;
+    var raw = $('return-qty').value;
+    var qty = Number(raw);
+    var lent = lentOf(book);
+    if (!/^\d+$/.test(String(raw)) || !Number.isInteger(qty) || qty < 1) {
+      $('err-return').textContent = '还回数量必须为不小于 1 的整数';
+      return;
+    }
+    if (qty > lent) {
+      $('err-return').textContent = '还回数量不能超过已借出数（' + lent + '）';
+      return;
+    }
+    book.available += qty;
+    closeModal('return-modal');
+    toast('还回成功');
+    render();
+  }
+
+  function askConfirm(title, body, handler) {
+    $('confirm-title').textContent = title;
+    $('confirm-body').textContent = body;
+    state.confirmHandler = handler;
+    openModal('confirm-modal');
+  }
+
+  function deleteBook(id) {
+    var book = getBook(id);
+    if (!book) return;
+    askConfirm('删除确认', '确定要删除' + book.title + '(' + book.isbn + ')吗？', function () {
+      books = books.filter(function (b) { return b.id !== id; });
+      state.selected.delete(id);
+      toast('删除成功');
+      render();
+    });
+  }
+
+  function batchDelete() {
+    var ids = Array.from(state.selected);
+    if (!ids.length) return;
+    var listText = ids.map(function (id) {
+      var b = getBook(id);
+      return b ? b.title + '(' + b.isbn + ')' : '';
+    }).filter(Boolean).join('\n');
+    askConfirm('批量删除确认', '确定要批量删除这些图书吗？\n' + listText, function () {
+      var count = ids.length;
+      books = books.filter(function (b) { return !state.selected.has(b.id); });
+      state.selected.clear();
+      toast('批量删除成功（' + count + ' 本）');
+      render();
+    });
+  }
+
+  function applyFilters() {
+    state.filters = {
+      title: $('q-title').value,
+      isbn: $('q-isbn').value,
+      status: $('q-status').value,
+      dateFrom: $('q-date-from').value,
+      dateTo: $('q-date-to').value
+    };
+    state.selected.clear();
+    render();
+  }
+
+  function resetFilters() {
+    $('q-title').value = '';
+    $('q-isbn').value = '';
+    $('q-status').value = '';
+    $('q-date-from').value = '';
+    $('q-date-to').value = '';
+    applyFilters();
+  }
+
+  function bindEvents() {
+    $('btn-add').addEventListener('click', openAddForm);
+    $('btn-save-book').addEventListener('click', saveBook);
+    $('btn-search').addEventListener('click', applyFilters);
+    $('btn-reset').addEventListener('click', resetFilters);
+    $('btn-batch-delete').addEventListener('click', batchDelete);
+    $('btn-confirm-borrow').addEventListener('click', confirmBorrow);
+    $('btn-confirm-return').addEventListener('click', confirmReturn);
+
+    $('btn-confirm-ok').addEventListener('click', function () {
+      var handler = state.confirmHandler;
+      state.confirmHandler = null;
+      closeModal('confirm-modal');
+      if (handler) handler();
+    });
+
+    document.querySelectorAll('[data-close]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        closeModal(btn.getAttribute('data-close'));
+      });
+    });
+
+    document.querySelectorAll('.modal-mask').forEach(function (mask) {
+      mask.addEventListener('click', function (event) {
+        if (event.target === mask) mask.classList.remove('show');
+      });
+    });
+
+    $('book-tbody').addEventListener('click', function (event) {
+      var btn = event.target.closest('[data-action]');
+      if (!btn || btn.disabled) return;
+      var id = btn.getAttribute('data-id');
+      var action = btn.getAttribute('data-action');
+      if (action === 'edit') openEditForm(id);
+      if (action === 'delete') deleteBook(id);
+      if (action === 'borrow') openBorrow(id);
+      if (action === 'return') openReturn(id);
+    });
+
+    $('book-tbody').addEventListener('change', function (event) {
+      var check = event.target.closest('.row-check');
+      if (!check) return;
+      var id = check.getAttribute('data-id');
+      if (check.checked) state.selected.add(id);
+      else state.selected.delete(id);
+      syncSelectionUi();
+    });
+
+    $('check-all').addEventListener('change', function (event) {
+      var list = filteredBooks();
+      if (event.target.checked) {
+        list.forEach(function (b) { state.selected.add(b.id); });
+      } else {
+        list.forEach(function (b) { state.selected.delete(b.id); });
+      }
+      render();
+    });
+
+    $('f-total').addEventListener('input', function () {
+      var total = Number($('f-total').value);
+      var available = Number($('f-available').value);
+      if (Number.isInteger(total) && total >= 0 && Number.isInteger(available) && available > total) {
+        $('f-available').value = String(total);
+      }
+    });
+  }
+
+  bindEvents();
+  render();
+})();
+</script>
+</body>
+</html>

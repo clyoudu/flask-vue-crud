@@ -1,12 +1,24 @@
 <template>
-  <div>
-    <div class="alert alert-success" role="alert">{{ message }}</div>
-    <br/>
+  <div
+    class="alert mb-0"
+    :class="`alert-${variant}`"
+    role="alert">
+    {{ message }}
   </div>
 </template>
 
 <script>
 export default {
-  props: ['message'],
+  name: 'Alert',
+  props: {
+    message: {
+      type: String,
+      default: '',
+    },
+    variant: {
+      type: String,
+      default: 'success',
+    },
+  },
 };
 </script>
