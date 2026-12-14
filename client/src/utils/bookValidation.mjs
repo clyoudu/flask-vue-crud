@@ -1,5 +1,14 @@
+import { FLOW_RANGE_MAX_DAYS, flowSpanDays } from './datetime.mjs'
+
 export const TEXT_MAX = 50
-export const TOTAL_MAX = 999999
+export const OPERATOR_MAX = 50
+export const REMARK_MAX = 200
+export const LOCATION_MAX = 32
+export const SEGMENT_MAX = 999999
+
+const LOCATION_RE = /^F\d+-Z\d+-S\d+-L\d+-\d+-\d+$/
+
+export const LOCATION_HINT = '位置格式应为 F{楼层}-Z{区}-S{排}-L{层}-{格}-{复本编号}'
 
 export function charLength(value) {
   return Array.from(String(value ?? '')).length
@@ -41,10 +50,6 @@ export function isValidDate(value) {
     && date.getUTCDate() === day
 }
 
-export function isNonNegativeInteger(raw) {
-  return /^\d+$/.test(String(raw))
-}
-
 function validateText(field, value, label) {
   const text = String(value ?? '').trim()
   if (!text) return `请输入${label}`
@@ -53,7 +58,7 @@ function validateText(field, value, label) {
 }
 
 export function validateBookField(field, form, context = {}) {
-  const { isEdit = false, lent = 0, existingIsbns = [] } = context
+  const { isEdit = false, existingIsbns = [] } = context
   if (field === 'title') return validateText('title', form.title, '书名')
   if (field === 'author') return validateText('author', form.author, '作者')
   if (field === 'publisher') return validateText('publisher', form.publisher, '出版社')
@@ -74,42 +79,62 @@ export function validateBookField(field, form, context = {}) {
     if (form.status !== 'normal' && form.status !== 'disabled') return '请选择状态'
     return ''
   }
-  if (field === 'total') {
-    const raw = form.total
-    const total = Number(raw)
-    if (!isNonNegativeInteger(raw) || !Number.isInteger(total) || total < 1 || total > TOTAL_MAX) {
-      return '总数必须为不小于 1 的整数'
-    }
-    if (isEdit && total < lent) return `总数不能小于已借出数（${lent}）`
-    return ''
+  return ''
+}
+
+export function normalizeLocation(value) {
+  return String(value ?? '').trim().toUpperCase()
+}
+
+export function validateLocation(value, copyNo) {
+  const location = normalizeLocation(value)
+  if (!location) return '请输入位置'
+  if (charLength(location) > LOCATION_MAX) return `位置长度不能超过 ${LOCATION_MAX}`
+  if (!LOCATION_RE.test(location)) return LOCATION_HINT
+  const parts = location.split('-')
+  const segments = [
+    Number(parts[0].slice(1)),
+    Number(parts[1].slice(1)),
+    Number(parts[2].slice(1)),
+    Number(parts[3].slice(1)),
+    Number(parts[4]),
+    Number(parts[5]),
+  ]
+  if (segments.some((number) => !Number.isInteger(number) || number < 1 || number > SEGMENT_MAX)) {
+    return '位置各数值段必须为正整数'
   }
-  if (field === 'available') {
-    const raw = form.available
-    const available = Number(raw)
-    const total = Number(form.total)
-    const totalValid = isNonNegativeInteger(form.total) && Number.isInteger(total) && total >= 1
-    if (!isNonNegativeInteger(raw) || !Number.isInteger(available) || available < 0) {
-      return '在库数必须为 0 到总数之间的整数'
-    }
-    if (totalValid && available > total) {
-      return '在库数必须为 0 到总数之间的整数'
-    }
-    return ''
+  if (copyNo !== undefined && copyNo !== null && segments[5] !== Number(copyNo)) {
+    return `位置末段必须等于复本编号 ${copyNo}`
   }
   return ''
 }
 
-export function validateQuantity(mode, raw, book) {
-  const quantity = Number(raw)
-  const label = mode === 'borrow' ? '借出数量' : '还回数量'
-  if (!/^\d+$/.test(String(raw)) || !Number.isInteger(quantity) || quantity < 1) {
-    return `${label}必须为不小于 1 的整数`
-  }
-  const limit = mode === 'borrow' ? book.available : book.total - book.available
-  if (quantity > limit) {
-    return mode === 'borrow'
-      ? `借出数量不能超过在库数（${limit}）`
-      : `还回数量不能超过已借出数（${limit}）`
+export function validateOperator(value, label, required = true) {
+  const text = String(value ?? '').trim()
+  if (!text) return required ? `请输入${label}` : ''
+  if (charLength(text) > OPERATOR_MAX) return `${label}长度需为 1-50`
+  return ''
+}
+
+export function validateRemark(value) {
+  const text = String(value ?? '').trim()
+  if (charLength(text) > REMARK_MAX) return `备注长度不能超过 ${REMARK_MAX}`
+  return ''
+}
+
+export function validateCopyIds(copyIds, verb = '操作') {
+  const ids = Array.isArray(copyIds) ? copyIds : []
+  if (ids.length === 0) return '请选择至少一个复本'
+  if (ids.length > 100) return `单次最多${verb} 100 个复本`
+  return ''
+}
+
+export function validateFlowRange(from, to) {
+  if (!from || !to) return '请选择完整的操作时间起止日期'
+  if (!isValidDate(from) || !isValidDate(to)) return '操作时间格式应为 YYYY-MM-DD'
+  if (from > to) return '起始日期不能晚于结束日期'
+  if (flowSpanDays(from, to) > FLOW_RANGE_MAX_DAYS) {
+    return `时间跨度不能超过 ${FLOW_RANGE_MAX_DAYS} 个自然日`
   }
   return ''
 }

@@ -1,5 +1,7 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import Books from '../components/Books.vue'
+import BookCopies from '../components/BookCopies.vue'
+import Flows from '../components/Flows.vue'
 import Ping from '../components/Ping.vue'
 
 const router = createRouter({
@@ -9,6 +11,17 @@ const router = createRouter({
       path: '/',
       name: 'Books',
       component: Books,
+    },
+    {
+      path: '/books/:id',
+      name: 'BookCopies',
+      component: BookCopies,
+      props: true,
+    },
+    {
+      path: '/flows',
+      name: 'Flows',
+      component: Flows,
     },
     {
       path: '/ping',

@@ -108,37 +108,9 @@
                   </select>
                   <div v-if="errors.status" class="invalid-feedback d-block">{{ errors.status }}</div>
                 </div>
-                <div class="col-12 col-md-6">
-                  <label class="form-label" for="book-total">总数 <span class="text-danger">*</span></label>
-                  <input
-                    id="book-total"
-                    v-model="form.total"
-                    type="number"
-                    min="1"
-                    step="1"
-                    class="form-control"
-                    :class="{ 'is-invalid': errors.total }"
-                    @input="onTotalInput"
-                    @blur="validateField('total')" />
-                  <div v-if="errors.total" class="invalid-feedback d-block">{{ errors.total }}</div>
-                </div>
-                <div class="col-12 col-md-6">
-                  <label class="form-label" for="book-available">在库数 <span class="text-danger">*</span></label>
-                  <input
-                    id="book-available"
-                    v-model="form.available"
-                    type="number"
-                    min="0"
-                    step="1"
-                    class="form-control"
-                    :class="{ 'is-invalid': errors.available }"
-                    @input="errors.available = ''"
-                    @blur="validateField('available')" />
-                  <div v-if="errors.available" class="invalid-feedback d-block">{{ errors.available }}</div>
-                </div>
               </div>
-              <div v-if="isEdit" class="form-text mt-3">
-                已借出 {{ lent }} 本，总数不能小于该数量；ISBN 不可修改。
+              <div class="form-text mt-3">
+                书籍列表的总数/在库数由复本自动统计，本表单不再填写数量。
               </div>
               <div v-if="generalError" class="alert alert-danger py-2 px-3 small mt-3 mb-0">{{ generalError }}</div>
             </form>
@@ -166,8 +138,6 @@ const EMPTY_FORM = {
   publisher: '',
   publishDate: '',
   status: 'normal',
-  total: '1',
-  available: '1',
 };
 
 export default {
@@ -193,9 +163,6 @@ export default {
     isEdit() {
       return this.mode === 'edit';
     },
-    lent() {
-      return this.book ? this.book.total - this.book.available : 0;
-    },
   },
   watch: {
     visible(value) {
@@ -220,8 +187,6 @@ export default {
           publisher: this.book.publisher || '',
           publishDate: this.book.publishDate || '',
           status: this.book.status || 'normal',
-          total: String(this.book.total),
-          available: String(this.book.available),
         };
       } else {
         this.form = { ...EMPTY_FORM };
@@ -230,25 +195,16 @@ export default {
     requestClose() {
       if (!this.saving) this.$emit('close');
     },
-    onTotalInput() {
-      const total = Number(this.form.total);
-      const available = Number(this.form.available);
-      if (Number.isInteger(total) && total >= 0 && Number.isInteger(available) && available > total) {
-        this.form.available = String(total);
-      }
-      this.errors.total = '';
-    },
     validateField(name) {
       const message = validateBookField(name, this.form, {
         isEdit: this.isEdit,
-        lent: this.lent,
         existingIsbns: this.existingIsbns,
       });
       this.errors = { ...this.errors, [name]: message };
       return message;
     },
     validateAll() {
-      const fields = ['title', 'author', 'publisher', 'publishDate', 'status', 'total', 'available'];
+      const fields = ['title', 'author', 'publisher', 'publishDate', 'status'];
       if (!this.isEdit) fields.unshift('isbn');
       let valid = true;
       fields.forEach((field) => {
@@ -266,8 +222,6 @@ export default {
         publisher: this.form.publisher.trim(),
         publishDate: this.form.publishDate || null,
         status: this.form.status,
-        total: Number(this.form.total),
-        available: Number(this.form.available),
       };
       if (!this.isEdit) payload.isbn = normalizeIsbn(this.form.isbn);
       this.$emit('submit', payload);
