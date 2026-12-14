@@ -9,7 +9,11 @@ import {
   isValidIsbn,
   isValidDate,
   validateBookField,
-  validateQuantity,
+  validateLocation,
+  validateOperator,
+  validateRemark,
+  validateCopyIds,
+  validateFlowRange,
 } from '../src/utils/bookValidation.mjs';
 
 const BASE_FORM = {
@@ -19,8 +23,6 @@ const BASE_FORM = {
   publisher: '出版社',
   publishDate: '',
   status: 'normal',
-  total: '1',
-  available: '1',
 };
 
 function form(overrides = {}) {
@@ -115,52 +117,51 @@ test('状态仅允许 normal/disabled', () => {
   assert.equal(validateBookField('status', form({ status: 'other' })), '请选择状态');
 });
 
-test('总数必须为不小于 1 的整数（含上限与小数/负数）', () => {
-  assert.equal(validateBookField('total', form({ total: '0' })), '总数必须为不小于 1 的整数');
-  assert.equal(validateBookField('total', form({ total: '1.5' })), '总数必须为不小于 1 的整数');
-  assert.equal(validateBookField('total', form({ total: '-1' })), '总数必须为不小于 1 的整数');
-  assert.equal(validateBookField('total', form({ total: 'abc' })), '总数必须为不小于 1 的整数');
-  assert.equal(validateBookField('total', form({ total: '1000000' })), '总数必须为不小于 1 的整数');
-  assert.equal(validateBookField('total', form({ total: '3' })), '');
+test('复本位置格式、数值段与末段编号校验', () => {
+  assert.equal(validateLocation('', 1), '请输入位置');
+  assert.equal(validateLocation('   ', 1), '请输入位置');
+  assert.equal(validateLocation('F1-Z18-S2-L5-5-1', 1), '');
+  assert.equal(validateLocation('f1-z18-s2-l5-5-1', 1), '');
+  assert.equal(validateLocation('X1-Z18-S2-L5-5-1', 1), '位置格式应为 F{楼层}-Z{区}-S{排}-L{层}-{格}-{复本编号}');
+  assert.equal(validateLocation('F1-Z18-S2-L5-5', 1), '位置格式应为 F{楼层}-Z{区}-S{排}-L{层}-{格}-{复本编号}');
+  assert.equal(validateLocation('F0-Z18-S2-L5-5-1', 1), '位置各数值段必须为正整数');
+  assert.equal(validateLocation('F1-Z18-S2-L5-5-2', 1), '位置末段必须等于复本编号 1');
+  assert.equal(validateLocation('F1-Z18-S2-L5-5-2', 2), '');
 });
 
-test('修改时总数不得小于已借出数', () => {
-  assert.equal(
-    validateBookField('total', form({ total: '1' }), { isEdit: true, lent: 2 }),
-    '总数不能小于已借出数（2）',
-  );
-  assert.equal(validateBookField('total', form({ total: '2' }), { isEdit: true, lent: 2 }), '');
+test('复本位置长度上限 32', () => {
+  const longLocation = `F${'1'.repeat(40)}-Z1-S1-L1-1-1`;
+  assert.equal(validateLocation(longLocation, 1), '位置长度不能超过 32');
 });
 
-test('在库数范围 0..总数', () => {
-  assert.equal(validateBookField('available', form({ total: '3', available: '4' })), '在库数必须为 0 到总数之间的整数');
-  assert.equal(validateBookField('available', form({ total: '3', available: '-1' })), '在库数必须为 0 到总数之间的整数');
-  assert.equal(validateBookField('available', form({ total: '3', available: '1.5' })), '在库数必须为 0 到总数之间的整数');
-  assert.equal(validateBookField('available', form({ total: '3', available: '0' })), '');
-  assert.equal(validateBookField('available', form({ total: '3', available: '3' })), '');
+test('操作人必填/选填与长度', () => {
+  assert.equal(validateOperator('', '借出人', true), '请输入借出人');
+  assert.equal(validateOperator('  ', '借出人', true), '请输入借出人');
+  assert.equal(validateOperator('', '操作人', false), '');
+  assert.equal(validateOperator('张三', '借出人', true), '');
+  assert.equal(validateOperator('a'.repeat(51), '还回人', true), '还回人长度需为 1-50');
+  assert.equal(validateOperator('a'.repeat(50), '禁用人', true), '');
 });
 
-test('借出数量边界（0、小数、超在库数）', () => {
-  const book = { total: 3, available: 1 };
-  assert.equal(validateQuantity('borrow', '1', book), '');
-  assert.equal(validateQuantity('borrow', '0', book), '借出数量必须为不小于 1 的整数');
-  assert.equal(validateQuantity('borrow', '1.5', book), '借出数量必须为不小于 1 的整数');
-  assert.equal(validateQuantity('borrow', '', book), '借出数量必须为不小于 1 的整数');
-  assert.equal(validateQuantity('borrow', '2', book), '借出数量不能超过在库数（1）');
+test('备注长度上限 200', () => {
+  assert.equal(validateRemark(''), '');
+  assert.equal(validateRemark('a'.repeat(200)), '');
+  assert.equal(validateRemark('a'.repeat(201)), '备注长度不能超过 200');
 });
 
-test('还回数量边界（0、小数、超已借出数）', () => {
-  const book = { total: 3, available: 1 };
-  assert.equal(validateQuantity('return', '2', book), '');
-  assert.equal(validateQuantity('return', '0', book), '还回数量必须为不小于 1 的整数');
-  assert.equal(validateQuantity('return', '2.5', book), '还回数量必须为不小于 1 的整数');
-  assert.equal(validateQuantity('return', '3', book), '还回数量不能超过已借出数（2）');
+test('借还复本清单至少一个且不超过 100 个', () => {
+  assert.equal(validateCopyIds([], '借出'), '请选择至少一个复本');
+  assert.equal(validateCopyIds(['c1'], '借出'), '');
+  assert.equal(validateCopyIds(new Array(100).fill('c'), '借出'), '');
+  assert.equal(validateCopyIds(new Array(101).fill('c'), '借出'), '单次最多借出 100 个复本');
+  assert.equal(validateCopyIds(new Array(101).fill('c'), '还回'), '单次最多还回 100 个复本');
 });
 
-test('在库数为 0 / 等于总数时的借还限制', () => {
-  const empty = { total: 3, available: 0 };
-  const full = { total: 3, available: 3 };
-  assert.equal(validateQuantity('borrow', '1', empty), '借出数量不能超过在库数（0）');
-  assert.equal(validateQuantity('return', '1', full), '还回数量不能超过已借出数（0）');
-  assert.equal(validateQuantity('borrow', '3', full), '');
+test('流水时间范围：必填、格式、倒置、92 天边界', () => {
+  assert.equal(validateFlowRange('', ''), '请选择完整的操作时间起止日期');
+  assert.equal(validateFlowRange('2025-13-01', '2025-12-01'), '操作时间格式应为 YYYY-MM-DD');
+  assert.equal(validateFlowRange('2025-12-31', '2025-12-01'), '起始日期不能晚于结束日期');
+  assert.equal(validateFlowRange('2025-09-14', '2025-12-14'), '');
+  assert.equal(validateFlowRange('2025-09-13', '2025-12-14'), '时间跨度不能超过 92 个自然日');
+  assert.equal(validateFlowRange('2025-12-14', '2025-12-14'), '');
 });

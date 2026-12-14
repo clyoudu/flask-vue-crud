@@ -25,6 +25,10 @@ export function listBooks(filters = {}) {
   return http.get('/books', { params: compactParams(filters) })
 }
 
+export function getBook(id) {
+  return http.get(`/books/${id}`)
+}
+
 export function createBook(payload) {
   return http.post('/books', payload)
 }
@@ -41,10 +45,42 @@ export function batchDeleteBooks(ids) {
   return http.post('/books/batch-delete', { ids })
 }
 
-export function borrowBook(id, quantity) {
-  return http.post(`/books/${id}/borrow`, { quantity })
+export function listCopies(bookId) {
+  return http.get(`/books/${bookId}/copies`)
 }
 
-export function returnBook(id, quantity) {
-  return http.post(`/books/${id}/return`, { quantity })
+export function createCopy(bookId, payload) {
+  return http.post(`/books/${bookId}/copies`, payload)
+}
+
+export function updateCopy(bookId, copyId, payload) {
+  return http.put(`/books/${bookId}/copies/${copyId}`, payload)
+}
+
+export function deleteCopy(bookId, copyId) {
+  return http.delete(`/books/${bookId}/copies/${copyId}`)
+}
+
+export function borrowCopies(bookId, payload) {
+  return http.post(`/books/${bookId}/borrow`, payload)
+}
+
+export function returnCopies(bookId, payload) {
+  return http.post(`/books/${bookId}/return`, payload)
+}
+
+export function disableCopy(bookId, copyId, payload) {
+  return http.post(`/books/${bookId}/copies/${copyId}/disable`, payload)
+}
+
+export function enableCopy(bookId, copyId, payload) {
+  return http.post(`/books/${bookId}/copies/${copyId}/enable`, payload)
+}
+
+export function listCopyFlows(bookId, copyId, page = 1) {
+  return http.get(`/books/${bookId}/copies/${copyId}/flows`, { params: { page } })
+}
+
+export function listFlows(filters = {}) {
+  return http.get('/flows', { params: compactParams(filters) })
 }

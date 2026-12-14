@@ -1,0 +1,1476 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>书籍复本管理 · 图书系统（原型）</title>
+<style>
+  :root {
+    --nav: #1f3a34;
+    --nav-active: #7fd1b9;
+    --primary: #0d6efd;
+    --primary-dark: #0b5ed7;
+    --danger: #dc3545;
+    --danger-dark: #bb2d3b;
+    --bg: #f4f6f5;
+    --text: #212529;
+    --muted: #6c757d;
+    --border: #dee2e6;
+    --thead: #eef3f1;
+    --green-bg: #e3f4ec;
+    --green-fg: #1d7554;
+    --gray-bg: #eceeed;
+    --gray-fg: #6d7a76;
+    --amber-bg: #fff3d6;
+    --amber-fg: #8a6100;
+    --blue-bg: #e7f1ff;
+    --blue-fg: #0b5ed7;
+    --red-bg: #f8e3e3;
+    --red-fg: #a93226;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: "PingFang SC", "Microsoft YaHei", "Helvetica Neue", Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    font-size: 14px;
+  }
+  body.modal-open { overflow: hidden; }
+  .hidden { display: none !important; }
+  .small { font-size: 12px; }
+  .muted { color: var(--muted); }
+  .text-danger { color: var(--danger); }
+  .nowrap { white-space: nowrap; }
+
+  .navbar {
+    background: var(--nav);
+    min-height: 56px;
+    display: flex;
+    align-items: center;
+    gap: 28px;
+    padding: 0 24px;
+  }
+  .navbar .brand {
+    color: #fff;
+    font-weight: 600;
+    font-size: 18px;
+    letter-spacing: .5px;
+    text-decoration: none;
+  }
+  .navbar .nav-links { display: flex; gap: 4px; align-self: stretch; }
+  .navbar .nav-link {
+    color: #cfe0da;
+    text-decoration: none;
+    padding: 16px 12px 14px;
+    display: inline-flex;
+    align-items: center;
+    border-bottom: 2px solid transparent;
+  }
+  .navbar .nav-link:hover { color: #fff; }
+  .navbar .nav-link.active {
+    color: #fff;
+    font-weight: 600;
+    border-bottom-color: var(--nav-active);
+  }
+
+  .container { max-width: 1440px; margin: 0 auto; padding: 24px 24px 56px; }
+  .page-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 16px;
+    margin-bottom: 16px;
+  }
+  .page-head h1 { margin: 0; font-size: 20px; font-weight: 600; }
+  .page-head .sub { color: var(--muted); font-size: 12px; margin-top: 4px; }
+  .back-link { color: var(--primary); text-decoration: none; font-size: 13px; }
+
+  .card {
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 16px;
+    margin-bottom: 14px;
+  }
+  .filters { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
+  .filters .field { display: flex; flex-direction: column; min-width: 150px; }
+  .filters .field.wide { min-width: 210px; }
+  .filters .field.btns { flex-direction: row; gap: 8px; }
+
+  .form-label { font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+  .form-control, .form-select {
+    width: 100%;
+    padding: 6px 10px;
+    border: 1px solid #ced4da;
+    border-radius: 4px;
+    font-size: 14px;
+    background: #fff;
+    color: var(--text);
+    font-family: inherit;
+  }
+  .form-control:focus, .form-select:focus {
+    outline: 2px solid #a7c4ff;
+    border-color: #86b7fe;
+  }
+  textarea.form-control { resize: vertical; min-height: 62px; }
+  .form-control.is-invalid { border-color: var(--danger); }
+  .invalid { color: var(--danger); font-size: 12px; margin-top: 4px; min-height: 16px; }
+
+  .btn {
+    display: inline-block;
+    border: 1px solid transparent;
+    border-radius: 4px;
+    padding: 6px 14px;
+    font-size: 14px;
+    cursor: pointer;
+    background: #fff;
+    font-family: inherit;
+    line-height: 1.4;
+  }
+  .btn:disabled { opacity: .55; cursor: not-allowed; }
+  .btn-primary { background: var(--primary); color: #fff; }
+  .btn-primary:hover:not(:disabled) { background: var(--primary-dark); }
+  .btn-secondary { background: #6c757d; color: #fff; }
+  .btn-secondary:hover:not(:disabled) { background: #5c636a; }
+  .btn-danger { background: var(--danger); color: #fff; }
+  .btn-danger:hover:not(:disabled) { background: var(--danger-dark); }
+  .btn-outline { background: #fff; border-color: #6c757d; color: #495057; }
+  .btn-outline:hover:not(:disabled) { background: #f1f3f5; }
+  .btn-sm { padding: 3px 10px; font-size: 13px; }
+  .btn-link {
+    background: none;
+    border: none;
+    color: var(--primary);
+    padding: 0;
+    margin-right: 10px;
+    font-size: 13px;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .btn-link.danger { color: var(--danger); }
+  .btn-link:hover:not(:disabled) { text-decoration: underline; }
+  .btn-link:disabled { color: #9aa2a8; cursor: not-allowed; }
+
+  .toolbar { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+
+  .table { width: 100%; border-collapse: collapse; }
+  .table th {
+    background: var(--thead);
+    text-align: left;
+    font-weight: 600;
+    padding: 9px 10px;
+    border-bottom: 1px solid var(--border);
+    font-size: 13px;
+    white-space: nowrap;
+  }
+  .table td { padding: 8px 10px; border-bottom: 1px solid #edf0ef; vertical-align: middle; }
+  .table tbody tr:hover { background: #f7faf8; }
+  .table .empty { text-align: center; color: var(--muted); padding: 28px 0; }
+  .table-responsive { overflow-x: auto; }
+  .check-col { width: 40px; }
+  .link-title { color: var(--primary); text-decoration: none; }
+  .link-title:hover { text-decoration: underline; }
+
+  .badge {
+    display: inline-block;
+    padding: 2px 9px;
+    border-radius: 10px;
+    font-size: 12px;
+    line-height: 18px;
+    white-space: nowrap;
+  }
+  .badge-normal { background: var(--green-bg); color: var(--green-fg); }
+  .badge-disabled { background: var(--gray-bg); color: var(--gray-fg); }
+  .badge-instock { background: var(--blue-bg); color: var(--blue-fg); }
+  .badge-borrowed { background: var(--amber-bg); color: var(--amber-fg); }
+  .badge-borrow { background: var(--blue-bg); color: var(--blue-fg); }
+  .badge-return, .badge-enable { background: var(--green-bg); color: var(--green-fg); }
+  .badge-disable { background: var(--red-bg); color: var(--red-fg); }
+  .badge-maint { background: var(--gray-bg); color: var(--gray-fg); }
+
+  .stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 14px; }
+  .stat { background: #fff; border: 1px solid var(--border); border-radius: 6px; padding: 12px 16px; }
+  .stat .num { font-size: 22px; font-weight: 600; }
+  .stat .lbl { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+  .book-meta { display: flex; flex-wrap: wrap; gap: 6px 22px; font-size: 13px; color: #495057; margin-bottom: 14px; }
+  .book-meta span b { font-weight: 600; }
+
+  .modal-backdrop { position: fixed; inset: 0; background: rgba(0, 0, 0, .45); z-index: 1040; }
+  .modal {
+    position: fixed;
+    inset: 0;
+    z-index: 1050;
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    padding: 48px 16px;
+    overflow-y: auto;
+  }
+  .modal-dialog {
+    background: #fff;
+    border-radius: 8px;
+    width: 100%;
+    max-width: 520px;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, .25);
+  }
+  .modal-dialog.wide { max-width: 780px; }
+  .modal-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 14px 18px;
+    border-bottom: 1px solid var(--border);
+  }
+  .modal-header h5 { margin: 0; font-size: 16px; }
+  .btn-close { background: none; border: none; font-size: 20px; line-height: 1; cursor: pointer; color: #666; }
+  .modal-body { padding: 16px 18px; max-height: 66vh; overflow-y: auto; }
+  .modal-footer { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 18px; border-top: 1px solid var(--border); }
+  .modal .table { margin-top: 4px; }
+  .modal .table th { font-size: 12px; padding: 7px 8px; }
+  .modal .table td { padding: 6px 8px; }
+  .modal .field { margin-bottom: 12px; }
+
+  .toast-wrap { position: fixed; top: 18px; right: 18px; z-index: 1200; display: flex; flex-direction: column; gap: 8px; }
+  .toast {
+    padding: 10px 14px;
+    border-radius: 6px;
+    color: #fff;
+    font-size: 13px;
+    min-width: 220px;
+    max-width: 380px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, .18);
+    background: #198754;
+  }
+  .toast.danger { background: var(--danger); }
+
+  .pagination {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    justify-content: flex-end;
+    padding-top: 12px;
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .pagination .btn { padding: 3px 10px; font-size: 13px; }
+
+  .result-list { margin: 8px 0 0; padding-left: 18px; color: var(--danger); font-size: 12px; }
+  .hint { font-size: 12px; color: var(--muted); margin-top: 4px; }
+  .checkbox-cell input { width: 15px; height: 15px; }
+</style>
+</head>
+<body>
+
+<nav class="navbar">
+  <a class="brand" href="#" onclick="openPage('books'); return false;">图书系统</a>
+  <div class="nav-links">
+    <a id="nav-books" class="nav-link active" href="#" onclick="openPage('books'); return false;">书籍管理</a>
+    <a id="nav-flows" class="nav-link" href="#" onclick="openPage('flows'); return false;">操作流水</a>
+  </div>
+</nav>
+
+<main>
+  <!-- 书籍管理页 -->
+  <section id="page-books" class="page">
+    <div class="container">
+      <div class="page-head">
+        <div>
+          <h1>书籍管理</h1>
+          <div class="sub">维护书籍信息，点击书名管理复本，按复本办理借出与还回</div>
+        </div>
+        <button class="btn btn-primary" onclick="openBookForm()">新增图书</button>
+      </div>
+
+      <div class="card">
+        <div class="filters">
+          <div class="field">
+            <label class="form-label" for="fb-title">书名</label>
+            <input id="fb-title" class="form-control" placeholder="请输入书名" onkeyup="if(event.key==='Enter')applyBookFilters()">
+          </div>
+          <div class="field">
+            <label class="form-label" for="fb-isbn">ISBN</label>
+            <input id="fb-isbn" class="form-control" placeholder="请输入 ISBN" onkeyup="if(event.key==='Enter')applyBookFilters()">
+          </div>
+          <div class="field">
+            <label class="form-label" for="fb-status">状态</label>
+            <select id="fb-status" class="form-select">
+              <option value="">全部</option>
+              <option value="normal">正常</option>
+              <option value="disabled">禁用</option>
+            </select>
+          </div>
+          <div class="field">
+            <label class="form-label" for="fb-from">出版时间起</label>
+            <input id="fb-from" type="date" class="form-control">
+          </div>
+          <div class="field">
+            <label class="form-label" for="fb-to">出版时间止</label>
+            <input id="fb-to" type="date" class="form-control">
+          </div>
+          <div class="field btns">
+            <button class="btn btn-primary" onclick="applyBookFilters()">搜索</button>
+            <button class="btn btn-outline" onclick="resetBookFilters()">重置</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="toolbar">
+          <button class="btn btn-danger btn-sm" id="batch-delete-btn" onclick="requestBatchDelete()" disabled>批量删除</button>
+          <span class="muted small" id="selected-hint">已选 0 项</span>
+        </div>
+        <div class="table-responsive">
+          <table class="table">
+            <thead>
+              <tr>
+                <th class="check-col"><input type="checkbox" id="books-select-all" aria-label="全选" onchange="toggleAllBooks(this.checked)"></th>
+                <th>书名</th><th>ISBN</th><th>作者</th><th>出版社</th><th>出版时间</th>
+                <th>状态</th><th>总数</th><th>在库数</th><th>操作</th>
+              </tr>
+            </thead>
+            <tbody id="books-body"></tbody>
+          </table>
+        </div>
+        <div class="muted small" id="books-count" style="padding-top:8px;"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 复本二级页 -->
+  <section id="page-copies" class="page hidden">
+    <div class="container">
+      <a class="back-link" href="#" onclick="openPage('books'); return false;">← 返回书籍列表</a>
+      <div class="page-head" style="margin-top:10px;">
+        <div>
+          <h1 id="copies-title">复本管理</h1>
+          <div class="sub">维护复本位置与状态，办理借出、还回与禁用</div>
+        </div>
+        <button class="btn btn-primary" onclick="openCopyForm()">新增复本</button>
+      </div>
+      <div class="card book-meta" id="copies-meta"></div>
+      <div class="stats" id="copies-stats"></div>
+      <div class="card">
+        <div class="table-responsive">
+          <table class="table">
+            <thead>
+              <tr><th>复本编号</th><th>位置</th><th>状态</th><th>备注</th><th>操作</th></tr>
+            </thead>
+            <tbody id="copies-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 操作流水页 -->
+  <section id="page-flows" class="page hidden">
+    <div class="container">
+      <div class="page-head">
+        <div>
+          <h1>操作流水</h1>
+          <div class="sub">查询全部书籍复本的操作记录，单次时间范围不超过 92 天</div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="filters">
+          <div class="field"><label class="form-label" for="ff-isbn">ISBN</label><input id="ff-isbn" class="form-control" placeholder="模糊搜索"></div>
+          <div class="field"><label class="form-label" for="ff-title">书名</label><input id="ff-title" class="form-control" placeholder="模糊搜索"></div>
+          <div class="field"><label class="form-label" for="ff-location">复本位置</label><input id="ff-location" class="form-control" placeholder="模糊搜索"></div>
+          <div class="field"><label class="form-label" for="ff-operator">用户</label><input id="ff-operator" class="form-control" placeholder="模糊搜索"></div>
+          <div class="field"><label class="form-label" for="ff-remark">备注</label><input id="ff-remark" class="form-control" placeholder="模糊搜索"></div>
+          <div class="field">
+            <label class="form-label" for="ff-action">操作类型</label>
+            <select id="ff-action" class="form-select">
+              <option value="">全部</option>
+              <option value="borrow">借出</option>
+              <option value="return">还回</option>
+              <option value="disable">禁用</option>
+              <option value="enable">启用</option>
+              <option value="copyCreate">新增复本</option>
+              <option value="copyUpdate">修改复本</option>
+              <option value="copyDelete">删除复本</option>
+            </select>
+          </div>
+          <div class="field"><label class="form-label" for="ff-from">操作时间起</label><input id="ff-from" type="date" class="form-control"></div>
+          <div class="field"><label class="form-label" for="ff-to">操作时间止</label><input id="ff-to" type="date" class="form-control"></div>
+          <div class="field btns">
+            <button class="btn btn-primary" onclick="applyFlowFilters()">搜索</button>
+            <button class="btn btn-outline" onclick="resetFlowFilters()">重置</button>
+          </div>
+        </div>
+        <div id="ff-error" class="invalid"></div>
+      </div>
+      <div class="card">
+        <div class="table-responsive">
+          <table class="table">
+            <thead>
+              <tr><th>ISBN</th><th>书名</th><th>复本编号</th><th>复本位置</th><th>操作类型</th><th>用户</th><th>备注</th><th>操作时间</th></tr>
+            </thead>
+            <tbody id="flows-body"></tbody>
+          </table>
+        </div>
+        <div id="flows-pagination" class="pagination"></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div id="modal-root"></div>
+<div id="toast-root" class="toast-wrap"></div>
+
+<script>
+'use strict';
+
+/* ---------------- 工具函数 ---------------- */
+function esc(value) {
+  return String(value == null ? '' : value)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+function pad2(n) { return n < 10 ? '0' + n : String(n); }
+function fmtDate(d) { return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()); }
+function fmtDateTime(iso) {
+  const d = new Date(iso);
+  return fmtDate(d) + ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes()) + ':' + pad2(d.getSeconds());
+}
+function dateOfIso(iso) { return fmtDate(new Date(iso)); }
+function daysAgo(n) {
+  const d = new Date();
+  d.setDate(d.getDate() - n);
+  return d.toISOString();
+}
+function todayStr() { return fmtDate(new Date()); }
+function defaultRange() {
+  const end = new Date();
+  const start = new Date();
+  start.setDate(start.getDate() - 91);
+  return { from: fmtDate(start), to: fmtDate(end) };
+}
+function normalizeIsbn(value) {
+  return String(value || '').replace(/[\s-]/g, '').toUpperCase();
+}
+function isValidIsbn10(isbn) {
+  if (!/^\d{9}[\dX]$/.test(isbn)) return false;
+  let sum = 0;
+  for (let i = 0; i < 10; i += 1) sum += (isbn.charAt(i) === 'X' ? 10 : Number(isbn.charAt(i))) * (10 - i);
+  return sum % 11 === 0;
+}
+function isValidIsbn13(isbn) {
+  if (!/^\d{13}$/.test(isbn)) return false;
+  let sum = 0;
+  for (let i = 0; i < 13; i += 1) sum += Number(isbn.charAt(i)) * (i % 2 === 0 ? 1 : 3);
+  return sum % 10 === 0;
+}
+function isValidIsbn(isbn) { return isValidIsbn10(isbn) || isValidIsbn13(isbn); }
+function isValidDateStr(value) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const parts = value.split('-').map(Number);
+  const d = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2]));
+  return d.getUTCFullYear() === parts[0] && d.getUTCMonth() === parts[1] - 1 && d.getUTCDate() === parts[2];
+}
+function charLen(str) { return Array.from(String(str || '')).length; }
+
+const ACTION_LABELS = {
+  borrow: '借出', return: '还回', disable: '禁用', enable: '启用',
+  copyCreate: '新增复本', copyUpdate: '修改复本', copyDelete: '删除复本'
+};
+const ACTION_BADGE = {
+  borrow: 'badge-borrow', return: 'badge-return', disable: 'badge-disable',
+  enable: 'badge-enable', copyCreate: 'badge-maint', copyUpdate: 'badge-maint', copyDelete: 'badge-maint'
+};
+
+/* ---------------- 演示数据 ---------------- */
+let uid = 1;
+const books = [];
+const copies = [];
+const flows = [];
+let batchSeed = 1;
+const lastCopyNo = {};
+
+function seedBook(id, title, isbn, author, publisher, publishDate, status, total, available) {
+  books.push({ id, title, isbn, author, publisher, publishDate: publishDate || null, status, seedTotal: total, seedAvailable: available });
+}
+function seedCopy(bookId, copyNo, location, status, remark, borrower) {
+  copies.push({
+    id: 'c' + (uid++), bookId, copyNo,
+    location: location || '', status: status || 'normal',
+    remark: remark || '', borrower: borrower || null
+  });
+}
+
+seedBook('b1', 'Python 编程：从入门到实践', '9787115428028', 'Eric Matthes', '人民邮电出版社', '2016-07-01', 'normal', 5, 5);
+seedBook('b2', '流畅的 Python', '9787111213826', 'Luciano Ramalho', '人民邮电出版社', '2017-05-01', 'normal', 3, 1);
+seedBook('b3', '活着', '9787506365437', '余华', '作家出版社', '2012-08-01', 'normal', 2, 0);
+seedBook('b4', 'C 程序设计语言', '0131103628', 'Brian W. Kernighan', 'Prentice Hall', '1988-03-22', 'disabled', 1, 1);
+seedBook('b5', '深入理解计算机系统', '0306406152', 'Randal E. Bryant', '机械工业出版社', '2016-11-01', 'normal', 4, 2);
+seedBook('b6', '红楼梦', '9787020002207', '曹雪芹', '人民文学出版社', '1996-12-01', 'normal', 2, 2);
+seedBook('b7', '百年孤独', '9787544253994', '加西亚·马尔克斯', '南海出版公司', null, 'normal', 1, 1);
+seedBook('b8', 'JavaScript 高级程序设计', '9787108009821', 'Nicholas C. Zakas', '人民邮电出版社', '2020-06-01', 'disabled', 3, 3);
+
+seedCopy('b1', 1, 'F1-Z18-S2-L5-5-1', 'normal', '');
+seedCopy('b1', 2, 'F1-Z18-S2-L5-5-2', 'normal', '');
+seedCopy('b1', 3, 'F1-Z18-S2-L5-5-3', 'normal', '');
+seedCopy('b1', 4, 'F1-Z18-S2-L5-5-4', 'normal', '');
+seedCopy('b1', 5, 'F1-Z18-S2-L5-5-5', 'normal', '');
+seedCopy('b2', 1, 'F1-Z18-S2-L6-1-1', 'normal', '');
+seedCopy('b2', 2, 'F1-Z18-S2-L6-1-2', 'normal', '', '王小明');
+seedCopy('b2', 3, 'F1-Z18-S2-L6-1-3', 'normal', '', '李雷');
+seedCopy('b3', 1, '', 'normal', '', '赵敏');
+seedCopy('b3', 2, '', 'normal', '', '历史数据');
+seedCopy('b4', 1, 'F2-Z03-S1-L2-2-1', 'normal', '');
+seedCopy('b5', 1, 'F1-Z09-S3-L1-4-1', 'normal', '');
+seedCopy('b5', 2, 'F1-Z09-S3-L1-4-2', 'normal', '');
+seedCopy('b5', 3, 'F1-Z09-S3-L1-4-3', 'normal', '', '陈晨');
+seedCopy('b5', 4, 'F1-Z09-S3-L1-4-4', 'normal', '', '历史数据');
+seedCopy('b6', 1, 'F2-Z01-S1-L1-1-1', 'normal', '');
+seedCopy('b6', 2, 'F2-Z01-S1-L1-1-2', 'disabled', '书页缺失');
+seedCopy('b7', 1, '', 'normal', '');
+seedCopy('b8', 1, '', 'normal', '');
+seedCopy('b8', 2, '', 'normal', '');
+seedCopy('b8', 3, '', 'normal', '');
+
+function seededFlow(bookId, copyNo, action, operator, remark, days, batchId) {
+  const b = books.find(function (item) { return item.id === bookId; });
+  const c = copies.find(function (item) { return item.bookId === bookId && item.copyNo === copyNo; });
+  if (!b || !c) return;
+  flows.push({
+    id: 'f' + (uid++),
+    bookId: bookId,
+    copyId: c.id,
+    isbn: b.isbn,
+    title: b.title,
+    copyNo: c.copyNo,
+    location: c.location || '-',
+    action: action,
+    operator: operator || null,
+    remark: remark || null,
+    operatedAt: daysAgo(days),
+    batchId: batchId || ('seed-' + (batchSeed++))
+  });
+}
+
+/* 迁移生成的复本，补充演示流水（均在最近 92 天内） */
+let seedIndex = 0;
+copies.forEach(function (c) {
+  seededFlow(c.bookId, c.copyNo, 'copyCreate', null, '新增复本（位置 ' + (c.location || '-') + '）', 75 - (seedIndex % 20));
+  seedIndex += 1;
+});
+seededFlow('b2', 2, 'borrow', '王小明', '常规借阅', 35);
+seededFlow('b2', 3, 'borrow', '李雷', '', 50);
+seededFlow('b3', 1, 'borrow', '赵敏', '读者自取', 20);
+seededFlow('b5', 3, 'borrow', '陈晨', '', 15);
+seededFlow('b1', 1, 'borrow', '吴磊', '', 10);
+seededFlow('b1', 1, 'return', '吴磊', '按时归还', 3);
+seededFlow('b6', 1, 'borrow', '孙悦', '', 40);
+seededFlow('b6', 1, 'return', '孙悦', '', 25);
+seededFlow('b6', 1, 'copyUpdate', '管理员', '备注：书脊磨损 → 书脊修复', 26);
+seededFlow('b6', 2, 'disable', '周强', '书页缺失', 30);
+
+/* 书籍级持久序列：删除复本不回退，保证编号不复用 */
+books.forEach(function (b) {
+  lastCopyNo[b.id] = copiesOf(b.id).reduce(function (max, c) { return Math.max(max, c.copyNo); }, 0);
+});
+
+/* ---------------- 查询与派生 ---------------- */
+function findBook(id) { return books.find(function (b) { return b.id === id; }) || null; }
+function findCopy(id) { return copies.find(function (c) { return c.id === id; }) || null; }
+function copiesOf(bookId) {
+  return copies.filter(function (c) { return c.bookId === bookId; })
+    .sort(function (a, b) { return a.copyNo - b.copyNo; });
+}
+function derived(bookId) {
+  const list = copiesOf(bookId);
+  return {
+    total: list.length,
+    available: list.filter(function (c) { return c.status === 'normal' && !c.borrower; }).length,
+    borrowed: list.filter(function (c) { return !!c.borrower; }).length,
+    disabled: list.filter(function (c) { return c.status === 'disabled'; }).length
+  };
+}
+function nextCopyNo(bookId) {
+  return (lastCopyNo[bookId] || 0) + 1;
+}
+
+function addFlow(bookId, copyId, action, operator, remark, at) {
+  const b = findBook(bookId);
+  const c = findCopy(copyId);
+  flows.push({
+    id: 'f' + (uid++),
+    bookId: bookId,
+    copyId: copyId,
+    isbn: b ? b.isbn : '',
+    title: b ? b.title : '',
+    copyNo: c ? c.copyNo : 0,
+    location: c && c.location ? c.location : '-',
+    action: action,
+    operator: operator || null,
+    remark: remark || null,
+    operatedAt: at || new Date().toISOString(),
+    batchId: 'B' + Date.now() + '-' + (batchSeed++)
+  });
+}
+
+/* ---------------- 通用 UI ---------------- */
+const state = {
+  page: 'books',
+  currentBookId: null,
+  bookFilters: { title: '', isbn: '', status: '', publishDateFrom: '', publishDateTo: '' },
+  selectedBookIds: [],
+  flowFilters: null,
+  flowPage: 1,
+  copyFlowPage: 1
+};
+
+function toast(message, variant) {
+  const root = document.getElementById('toast-root');
+  const el = document.createElement('div');
+  el.className = 'toast' + (variant === 'danger' ? ' danger' : '');
+  el.textContent = message;
+  root.appendChild(el);
+  setTimeout(function () {
+    if (el.parentNode) el.parentNode.removeChild(el);
+  }, 3200);
+}
+function openModal(options) {
+  closeModal();
+  const root = document.getElementById('modal-root');
+  root.innerHTML =
+    '<div class="modal-backdrop"></div>' +
+    '<div class="modal" role="dialog" aria-modal="true">' +
+      '<div class="modal-dialog' + (options.wide ? ' wide' : '') + '">' +
+        '<div class="modal-content">' +
+          '<div class="modal-header"><h5>' + esc(options.title) + '</h5>' +
+            '<button class="btn-close" aria-label="关闭" type="button">&times;</button></div>' +
+          '<div class="modal-body">' + options.body + '</div>' +
+          '<div class="modal-footer">' + (options.footer || '') + '</div>' +
+        '</div>' +
+      '</div>' +
+    '</div>';
+  document.body.classList.add('modal-open');
+  root.querySelector('.btn-close').onclick = closeModal;
+  root.querySelector('.modal-backdrop').onclick = closeModal;
+}
+function closeModal() {
+  document.getElementById('modal-root').innerHTML = '';
+  document.body.classList.remove('modal-open');
+}
+function modalError(message) {
+  const el = document.getElementById('modal-error');
+  if (el) el.textContent = message || '';
+}
+function renderNav() {
+  document.getElementById('nav-books').classList.toggle('active', state.page === 'books' || state.page === 'copies');
+  document.getElementById('nav-flows').classList.toggle('active', state.page === 'flows');
+}
+function openPage(page, bookId) {
+  if (page === 'copies' && !bookId && !state.currentBookId) page = 'books';
+  state.page = page;
+  if (bookId) state.currentBookId = bookId;
+  renderNav();
+  document.querySelectorAll('.page').forEach(function (el) { el.classList.add('hidden'); });
+  document.getElementById('page-' + page).classList.remove('hidden');
+  if (page === 'books') renderBooks();
+  if (page === 'copies') renderCopies();
+  if (page === 'flows') renderFlows();
+  window.scrollTo(0, 0);
+}
+
+/* ---------------- 书籍列表 ---------------- */
+function filteredBooks() {
+  const f = state.bookFilters;
+  return books.filter(function (b) {
+    if (f.title && b.title.toLowerCase().indexOf(f.title.toLowerCase()) < 0) return false;
+    if (f.isbn && b.isbn !== normalizeIsbn(f.isbn)) return false;
+    if (f.status && b.status !== f.status) return false;
+    if (f.publishDateFrom && (!b.publishDate || b.publishDate < f.publishDateFrom)) return false;
+    if (f.publishDateTo && (!b.publishDate || b.publishDate > f.publishDateTo)) return false;
+    return true;
+  });
+}
+function canBorrowBook(book) {
+  if (book.status === 'disabled') return false;
+  return copiesOf(book.id).some(function (c) { return c.status === 'normal' && !c.borrower; });
+}
+function canReturnBook(book) {
+  return copiesOf(book.id).some(function (c) { return !!c.borrower; });
+}
+function bookStatusBadge(book) {
+  return book.status === 'normal'
+    ? '<span class="badge badge-normal">正常</span>'
+    : '<span class="badge badge-disabled">禁用</span>';
+}
+function renderBooks() {
+  const list = filteredBooks();
+  const tbody = document.getElementById('books-body');
+  const countEl = document.getElementById('books-count');
+  state.selectedBookIds = state.selectedBookIds.filter(function (id) {
+    return list.some(function (b) { return b.id === id; });
+  });
+  if (list.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="10" class="empty">暂无数据</td></tr>';
+  } else {
+    tbody.innerHTML = list.map(function (b) {
+      const d = derived(b.id);
+      const checked = state.selectedBookIds.indexOf(b.id) >= 0 ? ' checked' : '';
+      const borrowDisabled = canBorrowBook(b) ? '' : ' disabled';
+      const returnDisabled = canReturnBook(b) ? '' : ' disabled';
+      return '<tr>' +
+        '<td class="checkbox-cell"><input type="checkbox" aria-label="选择 ' + esc(b.title) + '"' + checked +
+          ' onchange="toggleBookSelect(\'' + b.id + '\', this.checked)"></td>' +
+        '<td><a class="link-title" href="#" onclick="openPage(\'copies\', \'' + b.id + '\'); return false;">' + esc(b.title) + '</a></td>' +
+        '<td>' + esc(b.isbn) + '</td>' +
+        '<td>' + esc(b.author) + '</td>' +
+        '<td>' + esc(b.publisher) + '</td>' +
+        '<td>' + esc(b.publishDate || '-') + '</td>' +
+        '<td>' + bookStatusBadge(b) + '</td>' +
+        '<td>' + d.total + '</td>' +
+        '<td>' + d.available + '</td>' +
+        '<td class="nowrap">' +
+          '<button class="btn-link" onclick="openBookForm(\'' + b.id + '\')">修改</button>' +
+          '<button class="btn-link danger" onclick="requestDeleteBook(\'' + b.id + '\')">删除</button>' +
+          '<button class="btn-link" onclick="openBorrowModal(\'' + b.id + '\')"' + borrowDisabled + '>借出</button>' +
+          '<button class="btn-link" onclick="openReturnModal(\'' + b.id + '\')"' + returnDisabled + '>还回</button>' +
+        '</td>' +
+      '</tr>';
+    }).join('');
+  }
+  countEl.textContent = '共 ' + list.length + ' 条';
+  const all = list.length > 0 && state.selectedBookIds.length === list.length;
+  document.getElementById('books-select-all').checked = all;
+  const some = state.selectedBookIds.length > 0;
+  document.getElementById('books-select-all').indeterminate = some && !all;
+  document.getElementById('selected-hint').textContent = '已选 ' + state.selectedBookIds.length + ' 项';
+  document.getElementById('batch-delete-btn').disabled = !some;
+}
+function toggleBookSelect(id, checked) {
+  if (checked) {
+    if (state.selectedBookIds.indexOf(id) < 0) state.selectedBookIds.push(id);
+  } else {
+    state.selectedBookIds = state.selectedBookIds.filter(function (item) { return item !== id; });
+  }
+  renderBooks();
+}
+function toggleAllBooks(checked) {
+  state.selectedBookIds = checked ? filteredBooks().map(function (b) { return b.id; }) : [];
+  renderBooks();
+}
+function readBookFilters() {
+  state.bookFilters = {
+    title: document.getElementById('fb-title').value.trim(),
+    isbn: document.getElementById('fb-isbn').value.trim(),
+    status: document.getElementById('fb-status').value,
+    publishDateFrom: document.getElementById('fb-from').value,
+    publishDateTo: document.getElementById('fb-to').value
+  };
+}
+function applyBookFilters() {
+  readBookFilters();
+  state.selectedBookIds = [];
+  renderBooks();
+}
+function resetBookFilters() {
+  ['fb-title', 'fb-isbn', 'fb-status', 'fb-from', 'fb-to'].forEach(function (id) {
+    document.getElementById(id).value = '';
+  });
+  state.bookFilters = { title: '', isbn: '', status: '', publishDateFrom: '', publishDateTo: '' };
+  state.selectedBookIds = [];
+  renderBooks();
+}
+
+/* ---------------- 书籍表单 ---------------- */
+function openBookForm(bookId) {
+  const book = bookId ? findBook(bookId) : null;
+  const isEdit = !!book;
+  const body =
+    '<div class="field"><label class="form-label" for="bf-title">书名 <span class="text-danger">*</span></label>' +
+      '<input id="bf-title" class="form-control" maxlength="50" placeholder="长度 1-50" value="' + esc(book ? book.title : '') + '">' +
+      '<div class="invalid" id="err-title"></div></div>' +
+    '<div class="field"><label class="form-label" for="bf-isbn">ISBN <span class="text-danger">*</span></label>' +
+      '<input id="bf-isbn" class="form-control" maxlength="20" placeholder="ISBN-10 或 ISBN-13，支持连字符" value="' + esc(book ? book.isbn : '') + '"' + (isEdit ? ' disabled' : '') + '>' +
+      '<div class="invalid" id="err-isbn"></div>' + (isEdit ? '<div class="hint">ISBN 创建后不可修改</div>' : '') + '</div>' +
+    '<div class="field"><label class="form-label" for="bf-author">作者 <span class="text-danger">*</span></label>' +
+      '<input id="bf-author" class="form-control" maxlength="50" placeholder="长度 1-50" value="' + esc(book ? book.author : '') + '">' +
+      '<div class="invalid" id="err-author"></div></div>' +
+    '<div class="field"><label class="form-label" for="bf-publisher">出版社 <span class="text-danger">*</span></label>' +
+      '<input id="bf-publisher" class="form-control" maxlength="50" placeholder="长度 1-50" value="' + esc(book ? book.publisher : '') + '">' +
+      '<div class="invalid" id="err-publisher"></div></div>' +
+    '<div class="field"><label class="form-label" for="bf-date">出版时间</label>' +
+      '<input id="bf-date" type="date" class="form-control" value="' + esc(book && book.publishDate ? book.publishDate : '') + '">' +
+      '<div class="invalid" id="err-date"></div></div>' +
+    '<div class="field"><label class="form-label" for="bf-status">状态 <span class="text-danger">*</span></label>' +
+      '<select id="bf-status" class="form-select">' +
+        '<option value="normal"' + (!book || book.status === 'normal' ? ' selected' : '') + '>正常</option>' +
+        '<option value="disabled"' + (book && book.status === 'disabled' ? ' selected' : '') + '>禁用</option>' +
+      '</select><div class="invalid" id="err-status"></div></div>' +
+    '<div class="hint">书籍列表的总数/在库数由复本自动统计，本表单不再填写数量。</div>';
+
+  openModal({
+    title: isEdit ? '修改图书' : '新增图书',
+    body: body,
+    footer: '<button class="btn btn-secondary" type="button" onclick="closeModal()">取消</button>' +
+            '<button class="btn btn-primary" type="button" id="book-form-submit">确定</button>'
+  });
+
+  document.getElementById('book-form-submit').onclick = function () {
+    ['title', 'isbn', 'author', 'publisher', 'date', 'status'].forEach(function (f) {
+      document.getElementById('err-' + f).textContent = '';
+    });
+    const title = document.getElementById('bf-title').value.trim();
+    const isbnRaw = document.getElementById('bf-isbn').value;
+    const author = document.getElementById('bf-author').value.trim();
+    const publisher = document.getElementById('bf-publisher').value.trim();
+    const publishDate = document.getElementById('bf-date').value;
+    const status = document.getElementById('bf-status').value;
+    let valid = true;
+    if (!title) { document.getElementById('err-title').textContent = '请输入书名'; valid = false; }
+    else if (charLen(title) > 50) { document.getElementById('err-title').textContent = '书名长度需为 1-50'; valid = false; }
+    if (!isEdit) {
+      const isbn = normalizeIsbn(isbnRaw);
+      if (!isbn) { document.getElementById('err-isbn').textContent = '请输入 ISBN'; valid = false; }
+      else if (!isValidIsbn(isbn)) { document.getElementById('err-isbn').textContent = 'ISBN 格式不正确'; valid = false; }
+      else if (books.some(function (b) { return b.isbn === isbn; })) { document.getElementById('err-isbn').textContent = 'ISBN 已存在'; valid = false; }
+    }
+    if (!author) { document.getElementById('err-author').textContent = '请输入作者'; valid = false; }
+    else if (charLen(author) > 50) { document.getElementById('err-author').textContent = '作者长度需为 1-50'; valid = false; }
+    if (!publisher) { document.getElementById('err-publisher').textContent = '请输入出版社'; valid = false; }
+    else if (charLen(publisher) > 50) { document.getElementById('err-publisher').textContent = '出版社长度需为 1-50'; valid = false; }
+    if (publishDate && !isValidDateStr(publishDate)) { document.getElementById('err-date').textContent = '出版时间格式应为 YYYY-MM-DD'; valid = false; }
+    if (status !== 'normal' && status !== 'disabled') { document.getElementById('err-status').textContent = '请选择状态'; valid = false; }
+    if (!valid) return;
+
+    if (isEdit) {
+      book.title = title;
+      book.author = author;
+      book.publisher = publisher;
+      book.publishDate = publishDate || null;
+      book.status = status;
+      toast('修改成功');
+    } else {
+      books.unshift({
+        id: 'b' + (uid++), title: title, isbn: normalizeIsbn(isbnRaw),
+        author: author, publisher: publisher, publishDate: publishDate || null, status: status
+      });
+      toast('新增成功，请在复本页添加复本');
+    }
+    closeModal();
+    if (state.page === 'copies') renderCopies(); else renderBooks();
+  };
+}
+
+/* ---------------- 书籍借出/还回 ---------------- */
+function openBorrowModal(bookId, copyId) {
+  const book = findBook(bookId);
+  if (!book) return;
+  let list = copiesOf(bookId).filter(function (c) { return c.status === 'normal' && !c.borrower; });
+  if (book.status === 'disabled') { toast('书籍已禁用，无法借出', 'danger'); return; }
+  if (copyId) list = list.filter(function (c) { return c.id === copyId; });
+  if (list.length === 0) { toast('暂无可借复本', 'danger'); return; }
+  const single = !!copyId;
+
+  const rows = list.map(function (c, index) {
+    return '<tr>' +
+      '<td class="checkbox-cell"><input type="checkbox" class="borrow-check" value="' + c.id + '"' +
+        (single ? ' checked disabled' : '') + ' onchange="updateBorrowCount()"></td>' +
+      '<td>' + c.copyNo + '</td>' +
+      '<td>' + esc(c.location || '-') + '</td>' +
+      '<td>' + esc(c.remark || '-') + '</td>' +
+    '</tr>';
+  }).join('');
+
+  const body =
+    '<div class="hint" style="margin-bottom:8px;">《' + esc(book.title) + '》可借复本：</div>' +
+    '<div class="table-responsive" style="max-height:240px;overflow-y:auto;">' +
+      '<table class="table"><thead><tr><th class="check-col"><input type="checkbox" id="borrow-all" onchange="toggleBorrowAll(this.checked)"' + (single ? ' disabled' : '') + '></th><th>复本编号</th><th>位置</th><th>备注</th></tr></thead>' +
+      '<tbody>' + rows + '</tbody></table></div>' +
+    '<div class="hint" id="borrow-count-hint">已选 ' + (single ? 1 : 0) + ' 个复本</div>' +
+    '<div class="field" style="margin-top:10px;"><label class="form-label" for="borrow-operator">借出人 <span class="text-danger">*</span></label>' +
+      '<input id="borrow-operator" class="form-control" maxlength="50" placeholder="1-50 字"></div>' +
+    '<div class="field"><label class="form-label" for="borrow-remark">备注</label>' +
+      '<input id="borrow-remark" class="form-control" maxlength="200" placeholder="选填，≤200 字"></div>' +
+    '<div class="invalid" id="modal-error"></div>';
+
+  openModal({
+    title: '借出复本',
+    wide: !single,
+    body: body,
+    footer: '<button class="btn btn-secondary" type="button" onclick="closeModal()">取消</button>' +
+            '<button class="btn btn-primary" type="button" id="borrow-submit">确定借出</button>'
+  });
+
+  document.getElementById('borrow-submit').onclick = function () {
+    modalError('');
+    const ids = Array.prototype.slice.call(document.querySelectorAll('.borrow-check:checked')).map(function (el) { return el.value; });
+    const operator = document.getElementById('borrow-operator').value.trim();
+    const remark = document.getElementById('borrow-remark').value.trim();
+    if (ids.length === 0) { modalError('请选择至少一个复本'); return; }
+    if (ids.length > 100) { modalError('单次最多借出 100 个复本'); return; }
+    if (!operator) { modalError('请输入借出人'); return; }
+    if (charLen(operator) > 50) { modalError('借出人长度需为 1-50'); return; }
+    if (charLen(remark) > 200) { modalError('备注长度不能超过 200'); return; }
+
+    const at = new Date().toISOString();
+    const batchId = 'B' + Date.now();
+    let ok = 0;
+    const fail = [];
+    ids.forEach(function (id) {
+      const c = findCopy(id);
+      const b = c ? findBook(c.bookId) : null;
+      if (!c) { fail.push('复本不存在'); return; }
+      if (!b || b.status === 'disabled') { fail.push('复本 ' + c.copyNo + '：书籍已禁用'); return; }
+      if (c.status === 'disabled') { fail.push('复本 ' + c.copyNo + '：已禁用'); return; }
+      if (c.borrower) { fail.push('复本 ' + c.copyNo + '：已在借出中'); return; }
+      c.borrower = operator;
+      flows.push({
+        id: 'f' + (uid++), bookId: c.bookId, copyId: c.id,
+        isbn: b.isbn, title: b.title, copyNo: c.copyNo,
+        location: c.location || '-', action: 'borrow',
+        operator: operator, remark: remark || null,
+        operatedAt: at, batchId: batchId
+      });
+      ok += 1;
+    });
+    toast('借出完成：成功 ' + ok + ' 个，失败 ' + fail.length + ' 个', fail.length ? 'danger' : 'success');
+    closeModal();
+    if (state.page === 'copies') renderCopies(); else renderBooks();
+  };
+}
+function toggleBorrowAll(checked) {
+  document.querySelectorAll('.borrow-check:not(:disabled)').forEach(function (el) { el.checked = checked; });
+  updateBorrowCount();
+}
+function updateBorrowCount() {
+  const n = document.querySelectorAll('.borrow-check:checked').length;
+  const hint = document.getElementById('borrow-count-hint');
+  if (hint) hint.textContent = '已选 ' + n + ' 个复本';
+}
+
+function openReturnModal(bookId, copyId) {
+  const book = findBook(bookId);
+  if (!book) return;
+  let list = copiesOf(bookId).filter(function (c) { return !!c.borrower; });
+  if (copyId) list = list.filter(function (c) { return c.id === copyId; });
+  if (list.length === 0) { toast('暂无借出中的复本', 'danger'); return; }
+  const single = !!copyId;
+
+  const rows = list.map(function (c) {
+    return '<tr>' +
+      '<td class="checkbox-cell"><input type="checkbox" class="return-check" value="' + c.id + '"' +
+        (single ? ' checked disabled' : '') + ' onchange="updateReturnCount()"></td>' +
+      '<td>' + c.copyNo + '</td>' +
+      '<td>' + esc(c.location || '-') + '</td>' +
+      '<td>' + esc(c.borrower) + '</td>' +
+      '<td>' + esc(c.remark || '-') + '</td>' +
+    '</tr>';
+  }).join('');
+
+  const body =
+    '<div class="hint" style="margin-bottom:8px;">《' + esc(book.title) + '》借出中的复本：</div>' +
+    '<div class="table-responsive" style="max-height:240px;overflow-y:auto;">' +
+      '<table class="table"><thead><tr><th class="check-col"><input type="checkbox" id="return-all" onchange="toggleReturnAll(this.checked)"' + (single ? ' disabled' : '') + '></th><th>复本编号</th><th>位置</th><th>当前借出人</th><th>备注</th></tr></thead>' +
+      '<tbody>' + rows + '</tbody></table></div>' +
+    '<div class="hint" id="return-count-hint">已选 ' + (single ? 1 : 0) + ' 个复本</div>' +
+    '<div class="field" style="margin-top:10px;"><label class="form-label" for="return-operator">还回人 <span class="text-danger">*</span></label>' +
+      '<input id="return-operator" class="form-control" maxlength="50" placeholder="1-50 字"></div>' +
+    '<div class="field"><label class="form-label" for="return-remark">备注</label>' +
+      '<input id="return-remark" class="form-control" maxlength="200" placeholder="选填，≤200 字"></div>' +
+    '<div class="invalid" id="modal-error"></div>';
+
+  openModal({
+    title: '还回复本',
+    wide: !single,
+    body: body,
+    footer: '<button class="btn btn-secondary" type="button" onclick="closeModal()">取消</button>' +
+            '<button class="btn btn-primary" type="button" id="return-submit">确定还回</button>'
+  });
+
+  document.getElementById('return-submit').onclick = function () {
+    modalError('');
+    const ids = Array.prototype.slice.call(document.querySelectorAll('.return-check:checked')).map(function (el) { return el.value; });
+    const operator = document.getElementById('return-operator').value.trim();
+    const remark = document.getElementById('return-remark').value.trim();
+    if (ids.length === 0) { modalError('请选择至少一个复本'); return; }
+    if (ids.length > 100) { modalError('单次最多还回 100 个复本'); return; }
+    if (!operator) { modalError('请输入还回人'); return; }
+    if (charLen(operator) > 50) { modalError('还回人长度需为 1-50'); return; }
+    if (charLen(remark) > 200) { modalError('备注长度不能超过 200'); return; }
+
+    const at = new Date().toISOString();
+    const batchId = 'B' + Date.now();
+    let ok = 0;
+    const fail = [];
+    ids.forEach(function (id) {
+      const c = findCopy(id);
+      if (!c) { fail.push('复本不存在'); return; }
+      if (!c.borrower) { fail.push('复本 ' + c.copyNo + '：不在借出状态'); return; }
+      const b = findBook(c.bookId);
+      c.borrower = null;
+      flows.push({
+        id: 'f' + (uid++), bookId: c.bookId, copyId: c.id,
+        isbn: b ? b.isbn : '', title: b ? b.title : '', copyNo: c.copyNo,
+        location: c.location || '-', action: 'return',
+        operator: operator, remark: remark || null,
+        operatedAt: at, batchId: batchId
+      });
+      ok += 1;
+    });
+    toast('还回完成：成功 ' + ok + ' 个，失败 ' + fail.length + ' 个', fail.length ? 'danger' : 'success');
+    closeModal();
+    if (state.page === 'copies') renderCopies(); else renderBooks();
+  };
+}
+function toggleReturnAll(checked) {
+  document.querySelectorAll('.return-check:not(:disabled)').forEach(function (el) { el.checked = checked; });
+  updateReturnCount();
+}
+function updateReturnCount() {
+  const n = document.querySelectorAll('.return-check:checked').length;
+  const hint = document.getElementById('return-count-hint');
+  if (hint) hint.textContent = '已选 ' + n + ' 个复本';
+}
+
+/* ---------------- 删除书籍 ---------------- */
+function confirmDialog(options) {
+  openModal({
+    title: options.title,
+    body: '<div style="line-height:1.9;white-space:pre-line;">' + options.lines.map(esc).join('\n') + '</div>',
+    footer: '<button class="btn btn-secondary" type="button" onclick="closeModal()">取消</button>' +
+            '<button class="btn ' + (options.danger ? 'btn-danger' : 'btn-primary') + '" type="button" id="confirm-btn">' + esc(options.confirmText || '确定') + '</button>'
+  });
+  document.getElementById('confirm-btn').onclick = function () {
+    closeModal();
+    options.onConfirm();
+  };
+}
+function requestDeleteBook(bookId) {
+  const book = findBook(bookId);
+  if (!book) return;
+  confirmDialog({
+    title: '删除确认',
+    danger: true,
+    lines: ['确定要删除' + book.title + '(' + book.isbn + ')吗？'],
+    confirmText: '确定',
+    onConfirm: function () { deleteBookFlow(book); }
+  });
+}
+function deleteBookFlow(book) {
+  const borrowed = copiesOf(book.id).filter(function (c) { return !!c.borrower; });
+  if (borrowed.length > 0) {
+    toast('存在借出中的复本，无法删除', 'danger');
+    return;
+  }
+  const index = books.findIndex(function (b) { return b.id === book.id; });
+  if (index >= 0) books.splice(index, 1);
+  delete lastCopyNo[book.id];
+  for (let i = copies.length - 1; i >= 0; i -= 1) {
+    if (copies[i].bookId === book.id) copies.splice(i, 1);
+  }
+  state.selectedBookIds = state.selectedBookIds.filter(function (id) { return id !== book.id; });
+  toast('删除成功');
+  renderBooks();
+}
+function requestBatchDelete() {
+  const ids = state.selectedBookIds.slice();
+  if (ids.length === 0) return;
+  const lines = ['确定要批量删除这些图书吗？'];
+  ids.forEach(function (id) {
+    const b = findBook(id);
+    if (b) lines.push(b.title + '(' + b.isbn + ')');
+  });
+  confirmDialog({
+    title: '批量删除确认',
+    danger: true,
+    lines: lines,
+    confirmText: '确定',
+    onConfirm: function () {
+      let ok = 0;
+      const failed = [];
+      ids.forEach(function (id) {
+        const b = findBook(id);
+        if (!b) { failed.push('图书不存在'); return; }
+        const borrowed = copiesOf(id).filter(function (c) { return !!c.borrower; });
+        if (borrowed.length > 0) { failed.push(b.title + '：存在借出中的复本'); return; }
+        const index = books.findIndex(function (item) { return item.id === id; });
+        if (index >= 0) books.splice(index, 1);
+        delete lastCopyNo[id];
+        for (let i = copies.length - 1; i >= 0; i -= 1) {
+          if (copies[i].bookId === id) copies.splice(i, 1);
+        }
+        ok += 1;
+      });
+      state.selectedBookIds = [];
+      toast('批量删除完成：成功 ' + ok + ' 本，失败 ' + failed.length + ' 本', failed.length ? 'danger' : 'success');
+      renderBooks();
+    }
+  });
+}
+
+/* ---------------- 复本二级页 ---------------- */
+function renderCopies() {
+  const book = findBook(state.currentBookId);
+  if (!book) { openPage('books'); return; }
+  document.getElementById('copies-title').textContent = '《' + book.title + '》复本管理';
+  document.getElementById('copies-meta').innerHTML =
+    '<span>ISBN：<b>' + esc(book.isbn) + '</b></span>' +
+    '<span>作者：<b>' + esc(book.author) + '</b></span>' +
+    '<span>出版社：<b>' + esc(book.publisher) + '</b></span>' +
+    '<span>出版时间：<b>' + esc(book.publishDate || '-') + '</b></span>' +
+    '<span>书籍状态：' + bookStatusBadge(book) + '</span>';
+  const d = derived(book.id);
+  document.getElementById('copies-stats').innerHTML =
+    '<div class="stat"><div class="num">' + d.total + '</div><div class="lbl">复本总数</div></div>' +
+    '<div class="stat"><div class="num">' + d.available + '</div><div class="lbl">在库</div></div>' +
+    '<div class="stat"><div class="num">' + d.borrowed + '</div><div class="lbl">借出中</div></div>' +
+    '<div class="stat"><div class="num">' + d.disabled + '</div><div class="lbl">禁用</div></div>';
+
+  const list = copiesOf(book.id);
+  const tbody = document.getElementById('copies-body');
+  if (list.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="5" class="empty">暂无复本，请点击右上角新增复本</td></tr>';
+    return;
+  }
+  tbody.innerHTML = list.map(function (c) {
+    const statusHtml = (c.status === 'normal'
+        ? '<span class="badge badge-normal">正常</span>'
+        : '<span class="badge badge-disabled">禁用</span>') + ' ' +
+      (c.borrower
+        ? '<span class="badge badge-borrowed">借出中</span> <span class="small muted">' + esc(c.borrower) + '</span>'
+        : '<span class="badge badge-instock">在库</span>');
+    const borrowDisabled = (c.status === 'disabled' || c.borrower || book.status === 'disabled') ? ' disabled' : '';
+    const returnDisabled = c.borrower ? '' : ' disabled';
+    const disableDisabled = (c.status === 'disabled' || c.borrower) ? ' disabled' : '';
+    const deleteDisabled = c.borrower ? ' disabled' : '';
+    const enableOrDisable = c.status === 'disabled'
+      ? '<button class="btn-link" onclick="openEnableModal(\'' + c.id + '\')">启用</button>'
+      : '<button class="btn-link"' + disableDisabled + ' onclick="openDisableModal(\'' + c.id + '\')">禁用</button>';
+    return '<tr>' +
+      '<td>' + c.copyNo + '</td>' +
+      '<td>' + esc(c.location || '-') + '</td>' +
+      '<td>' + statusHtml + '</td>' +
+      '<td>' + esc(c.remark || '-') + '</td>' +
+      '<td class="nowrap">' +
+        '<button class="btn-link" onclick="openBorrowModal(\'' + book.id + '\', \'' + c.id + '\')"' + borrowDisabled + '>借出</button>' +
+        '<button class="btn-link" onclick="openReturnModal(\'' + book.id + '\', \'' + c.id + '\')"' + returnDisabled + '>还回</button>' +
+        enableOrDisable +
+        '<button class="btn-link" onclick="openCopyForm(\'' + c.id + '\')">修改</button>' +
+        '<button class="btn-link danger"' + deleteDisabled + ' onclick="requestDeleteCopy(\'' + c.id + '\')">删除</button>' +
+        '<button class="btn-link" onclick="openCopyFlows(\'' + c.id + '\', 1)">流水</button>' +
+      '</td>' +
+    '</tr>';
+  }).join('');
+}
+
+/* ---------------- 复本维护 ---------------- */
+function validLocation(location, copyNo) {
+  if (charLen(location) > 32) return '位置长度不能超过 32';
+  if (!/^F\d+-Z\d+-S\d+-L\d+-\d+-\d+$/.test(location)) return '位置格式应为 F{楼层}-Z{区}-S{排}-L{层}-{格}-{复本编号}';
+  const segs = location.split('-');
+  for (let i = 0; i < 6; i += 1) {
+    const num = Number(i < 4 ? segs[i].slice(1) : segs[i]);
+    if (!(num >= 1)) return '位置各数值段必须为正整数';
+  }
+  if (Number(segs[5]) !== copyNo) return '位置末段必须等于复本编号 ' + copyNo;
+  return '';
+}
+function openCopyForm(copyId) {
+  const book = findBook(state.currentBookId);
+  if (!book) return;
+  const copy = copyId ? findCopy(copyId) : null;
+  const isEdit = !!copy;
+  const copyNo = isEdit ? copy.copyNo : nextCopyNo(book.id);
+
+  const body =
+    '<div class="field"><label class="form-label">复本编号</label>' +
+      '<input class="form-control" value="' + copyNo + '" disabled>' +
+      '<div class="hint">书内自动编号（历史已用最大编号 +1，删除后不复用），不可编辑；位置末段须等于该编号。</div></div>' +
+    '<div class="field"><label class="form-label" for="cf-location">位置 <span class="text-danger">*</span></label>' +
+      '<input id="cf-location" class="form-control" maxlength="32" placeholder="F1-Z18-S2-L5-5-' + copyNo + '" value="' + esc(copy ? copy.location : '') + '">' +
+      '<div class="hint">形如 F1-Z18-S2-L5-5-' + copyNo + '：1楼18区第2排第5层第5格，末段为复本编号。</div>' +
+      '<div class="invalid" id="err-location"></div></div>' +
+    '<div class="field"><label class="form-label" for="cf-remark">备注</label>' +
+      '<textarea id="cf-remark" class="form-control" maxlength="200" placeholder="如：封面破损、缺页（选填，≤200 字）">' + esc(copy ? copy.remark : '') + '</textarea>' +
+      '<div class="invalid" id="err-remark"></div></div>' +
+    '<div class="field"><label class="form-label" for="cf-operator">操作人</label>' +
+      '<input id="cf-operator" class="form-control" maxlength="50" placeholder="选填，1-50 字"></div>' +
+    '<div class="invalid" id="modal-error"></div>';
+
+  openModal({
+    title: isEdit ? '修改复本' : '新增复本',
+    body: body,
+    footer: '<button class="btn btn-secondary" type="button" onclick="closeModal()">取消</button>' +
+            '<button class="btn btn-primary" type="button" id="copy-form-submit">确定</button>'
+  });
+
+  document.getElementById('copy-form-submit').onclick = function () {
+    modalError('');
+    const location = document.getElementById('cf-location').value.trim().toUpperCase();
+    const remark = document.getElementById('cf-remark').value.trim();
+    const operator = document.getElementById('cf-operator').value.trim();
+    const locError = validLocation(location, copyNo);
+    document.getElementById('err-location').textContent = locError;
+    const remarkError = charLen(remark) > 200 ? '备注长度不能超过 200' : '';
+    document.getElementById('err-remark').textContent = remarkError;
+    if (locError || remarkError) return;
+    if (operator && charLen(operator) > 50) { modalError('操作人长度需为 1-50'); return; }
+
+    if (isEdit) {
+      const oldLocation = copy.location || '';
+      const oldRemark = copy.remark || '';
+      copy.location = location;
+      copy.remark = remark;
+      const parts = [];
+      if (oldLocation !== location) parts.push('位置：' + (oldLocation || '-') + ' → ' + location);
+      if (oldRemark !== remark) parts.push('备注：' + (oldRemark || '-') + ' → ' + (remark || '-'));
+      addFlow(copy.bookId, copy.id, 'copyUpdate', operator || null, parts.length ? parts.join('；') : '无字段变化');
+      toast('修改复本成功');
+    } else {
+      const created = {
+        id: 'c' + (uid++), bookId: book.id, copyNo: copyNo,
+        location: location, status: 'normal', remark: remark, borrower: null
+      };
+      copies.push(created);
+      lastCopyNo[book.id] = copyNo;
+      addFlow(book.id, created.id, 'copyCreate', operator || null, '新增复本（位置 ' + location + '）');
+      toast('新增复本成功');
+    }
+    closeModal();
+    renderCopies();
+  };
+}
+function requestDeleteCopy(copyId) {
+  const copy = findCopy(copyId);
+  if (!copy) return;
+  if (copy.borrower) { toast('借出中的复本不可删除', 'danger'); return; }
+  confirmDialog({
+    title: '删除复本确认',
+    danger: true,
+    lines: ['确定要删除复本 ' + copy.copyNo + '（' + (copy.location || '-') + '）吗？删除后不可恢复。'],
+    confirmText: '确定',
+    onConfirm: function () {
+      const index = copies.findIndex(function (c) { return c.id === copyId; });
+      if (index < 0) return;
+      copies.splice(index, 1);
+      addFlow(copy.bookId, copyId, 'copyDelete', null,
+        '删除复本（编号 ' + copy.copyNo + '，位置 ' + (copy.location || '-') + '，备注 ' + (copy.remark || '-') + '）');
+      toast('删除复本成功');
+      renderCopies();
+    }
+  });
+}
+function openDisableModal(copyId) {
+  const copy = findCopy(copyId);
+  if (!copy) return;
+  if (copy.borrower || copy.status === 'disabled') { toast('该复本不可禁用', 'danger'); return; }
+  const body =
+    '<div class="hint" style="margin-bottom:10px;">复本 ' + copy.copyNo + '（' + esc(copy.location || '-') + '）将被禁用，禁用后不能借出与还回。</div>' +
+    '<div class="field"><label class="form-label" for="disable-operator">禁用人 <span class="text-danger">*</span></label>' +
+      '<input id="disable-operator" class="form-control" maxlength="50" placeholder="1-50 字"></div>' +
+    '<div class="field"><label class="form-label" for="disable-reason">禁用原因 <span class="text-danger">*</span></label>' +
+      '<input id="disable-reason" class="form-control" maxlength="50" placeholder="如：封面破损、丢失（1-50 字）"></div>' +
+    '<div class="invalid" id="modal-error"></div>';
+  openModal({
+    title: '禁用复本',
+    body: body,
+    footer: '<button class="btn btn-secondary" type="button" onclick="closeModal()">取消</button>' +
+            '<button class="btn btn-danger" type="button" id="disable-submit">确定禁用</button>'
+  });
+  document.getElementById('disable-submit').onclick = function () {
+    modalError('');
+    const operator = document.getElementById('disable-operator').value.trim();
+    const reason = document.getElementById('disable-reason').value.trim();
+    if (!operator) { modalError('请输入禁用人'); return; }
+    if (charLen(operator) > 50) { modalError('禁用人长度需为 1-50'); return; }
+    if (!reason) { modalError('请输入禁用原因'); return; }
+    if (charLen(reason) > 50) { modalError('禁用原因长度需为 1-50'); return; }
+    copy.status = 'disabled';
+    copy.remark = reason;
+    addFlow(copy.bookId, copy.id, 'disable', operator, reason);
+    toast('已禁用复本 ' + copy.copyNo);
+    closeModal();
+    renderCopies();
+  };
+}
+function openEnableModal(copyId) {
+  const copy = findCopy(copyId);
+  if (!copy) return;
+  if (copy.status !== 'disabled') { toast('该复本无需启用', 'danger'); return; }
+  const body =
+    '<div class="hint" style="margin-bottom:10px;">复本 ' + copy.copyNo + '（' + esc(copy.location || '-') + '）将恢复为正常状态，可再次借出。</div>' +
+    '<div class="field"><label class="form-label" for="enable-operator">启用人 <span class="text-danger">*</span></label>' +
+      '<input id="enable-operator" class="form-control" maxlength="50" placeholder="1-50 字"></div>' +
+    '<div class="invalid" id="modal-error"></div>';
+  openModal({
+    title: '启用复本',
+    body: body,
+    footer: '<button class="btn btn-secondary" type="button" onclick="closeModal()">取消</button>' +
+            '<button class="btn btn-primary" type="button" id="enable-submit">确定启用</button>'
+  });
+  document.getElementById('enable-submit').onclick = function () {
+    modalError('');
+    const operator = document.getElementById('enable-operator').value.trim();
+    if (!operator) { modalError('请输入启用人'); return; }
+    if (charLen(operator) > 50) { modalError('启用人长度需为 1-50'); return; }
+    copy.status = 'normal';
+    addFlow(copy.bookId, copy.id, 'enable', operator, null);
+    toast('已启用复本 ' + copy.copyNo);
+    closeModal();
+    renderCopies();
+  };
+}
+
+/* ---------------- 复本流水 ---------------- */
+function openCopyFlows(copyId, page) {
+  const copy = findCopy(copyId);
+  if (!copy) return;
+  state.copyFlowPage = page || 1;
+  const list = flows.filter(function (f) { return f.copyId === copyId; })
+    .sort(function (a, b) { return b.operatedAt.localeCompare(a.operatedAt); });
+  const pageSize = 20;
+  const pages = Math.max(1, Math.ceil(list.length / pageSize));
+  if (state.copyFlowPage > pages) state.copyFlowPage = pages;
+  const start = (state.copyFlowPage - 1) * pageSize;
+  const slice = list.slice(start, start + pageSize);
+  const rows = slice.length === 0
+    ? '<tr><td colspan="4" class="empty">暂无流水</td></tr>'
+    : slice.map(function (f) {
+        return '<tr>' +
+          '<td class="nowrap">' + fmtDateTime(f.operatedAt) + '</td>' +
+          '<td><span class="badge ' + ACTION_BADGE[f.action] + '">' + ACTION_LABELS[f.action] + '</span></td>' +
+          '<td>' + esc(f.operator || '-') + '</td>' +
+          '<td>' + esc(f.remark || '-') + '</td>' +
+        '</tr>';
+      }).join('');
+
+  const body =
+    '<div class="hint" style="margin-bottom:8px;">复本 ' + copy.copyNo + '（' + esc(copy.location || '-') + '）的操作流水，按时间倒序。</div>' +
+    '<div class="table-responsive"><table class="table"><thead><tr><th>操作时间</th><th>操作类型</th><th>操作人</th><th>备注</th></tr></thead>' +
+    '<tbody>' + rows + '</tbody></table></div>' +
+    '<div class="pagination">' +
+      '<span>共 ' + list.length + ' 条 · 第 ' + state.copyFlowPage + '/' + pages + ' 页</span>' +
+      '<button class="btn btn-outline"' + (state.copyFlowPage <= 1 ? ' disabled' : '') + ' onclick="openCopyFlows(\'' + copyId + '\', ' + (state.copyFlowPage - 1) + ')">上一页</button>' +
+      '<button class="btn btn-outline"' + (state.copyFlowPage >= pages ? ' disabled' : '') + ' onclick="openCopyFlows(\'' + copyId + '\', ' + (state.copyFlowPage + 1) + ')">下一页</button>' +
+    '</div>';
+
+  openModal({
+    title: '复本操作流水',
+    wide: true,
+    body: body,
+    footer: '<button class="btn btn-secondary" type="button" onclick="closeModal()">关闭</button>'
+  });
+}
+
+/* ---------------- 操作流水页 ---------------- */
+function ensureFlowDefaults() {
+  if (!state.flowFilters) {
+    const range = defaultRange();
+    state.flowFilters = {
+      isbn: '', title: '', location: '', operator: '', remark: '', action: '',
+      from: range.from, to: range.to
+    };
+    document.getElementById('ff-from').value = range.from;
+    document.getElementById('ff-to').value = range.to;
+  }
+}
+function flowSpanDays(from, to) {
+  const a = new Date(from + 'T00:00:00');
+  const b = new Date(to + 'T00:00:00');
+  return Math.round((b - a) / 86400000) + 1;
+}
+function applyFlowFilters() {
+  const from = document.getElementById('ff-from').value;
+  const to = document.getElementById('ff-to').value;
+  const err = document.getElementById('ff-error');
+  err.textContent = '';
+  if (!from || !to) { err.textContent = '请选择完整的操作时间起止日期'; return; }
+  if (!isValidDateStr(from) || !isValidDateStr(to)) { err.textContent = '操作时间格式应为 YYYY-MM-DD'; return; }
+  if (from > to) { err.textContent = '起始日期不能晚于结束日期'; return; }
+  if (flowSpanDays(from, to) > 92) { err.textContent = '时间跨度不能超过 92 个自然日'; return; }
+  state.flowFilters = {
+    isbn: document.getElementById('ff-isbn').value.trim(),
+    title: document.getElementById('ff-title').value.trim(),
+    location: document.getElementById('ff-location').value.trim(),
+    operator: document.getElementById('ff-operator').value.trim(),
+    remark: document.getElementById('ff-remark').value.trim(),
+    action: document.getElementById('ff-action').value,
+    from: from,
+    to: to
+  };
+  state.flowPage = 1;
+  renderFlows();
+}
+function resetFlowFilters() {
+  const range = defaultRange();
+  ['ff-isbn', 'ff-title', 'ff-location', 'ff-operator', 'ff-remark', 'ff-action'].forEach(function (id) {
+    document.getElementById(id).value = '';
+  });
+  document.getElementById('ff-from').value = range.from;
+  document.getElementById('ff-to').value = range.to;
+  document.getElementById('ff-error').textContent = '';
+  state.flowFilters = {
+    isbn: '', title: '', location: '', operator: '', remark: '', action: '',
+    from: range.from, to: range.to
+  };
+  state.flowPage = 1;
+  renderFlows();
+}
+function filteredFlows() {
+  const f = state.flowFilters;
+  if (!f) return [];
+  const isbnNeedle = normalizeIsbn(f.isbn);
+  const titleNeedle = f.title.toLowerCase();
+  const locNeedle = f.location.toLowerCase();
+  const opNeedle = f.operator.toLowerCase();
+  const remarkNeedle = f.remark.toLowerCase();
+  return flows.filter(function (item) {
+    if (isbnNeedle && normalizeIsbn(item.isbn).indexOf(isbnNeedle) < 0) return false;
+    if (titleNeedle && item.title.toLowerCase().indexOf(titleNeedle) < 0) return false;
+    if (locNeedle && String(item.location || '-').toLowerCase().indexOf(locNeedle) < 0) return false;
+    if (opNeedle && String(item.operator || '').toLowerCase().indexOf(opNeedle) < 0) return false;
+    if (remarkNeedle && String(item.remark || '').toLowerCase().indexOf(remarkNeedle) < 0) return false;
+    if (f.action && item.action !== f.action) return false;
+    const day = dateOfIso(item.operatedAt);
+    if (day < f.from || day > f.to) return false;
+    return true;
+  }).sort(function (a, b) { return b.operatedAt.localeCompare(a.operatedAt); });
+}
+function renderFlows() {
+  ensureFlowDefaults();
+  const list = filteredFlows();
+  const tbody = document.getElementById('flows-body');
+  const pageSize = 20;
+  const pages = Math.max(1, Math.ceil(list.length / pageSize));
+  if (state.flowPage > pages) state.flowPage = pages;
+  const start = (state.flowPage - 1) * pageSize;
+  const slice = list.slice(start, start + pageSize);
+  if (slice.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="8" class="empty">暂无流水</td></tr>';
+  } else {
+    tbody.innerHTML = slice.map(function (f) {
+      return '<tr>' +
+        '<td>' + esc(f.isbn) + '</td>' +
+        '<td>' + esc(f.title) + '</td>' +
+        '<td>' + f.copyNo + '</td>' +
+        '<td>' + esc(f.location) + '</td>' +
+        '<td><span class="badge ' + ACTION_BADGE[f.action] + '">' + ACTION_LABELS[f.action] + '</span></td>' +
+        '<td>' + esc(f.operator || '-') + '</td>' +
+        '<td>' + esc(f.remark || '-') + '</td>' +
+        '<td class="nowrap">' + fmtDateTime(f.operatedAt) + '</td>' +
+      '</tr>';
+    }).join('');
+  }
+  document.getElementById('flows-pagination').innerHTML =
+    '<span>共 ' + list.length + ' 条 · 第 ' + state.flowPage + '/' + pages + ' 页</span>' +
+    '<button class="btn btn-outline"' + (state.flowPage <= 1 ? ' disabled' : '') + ' onclick="setFlowPage(' + (state.flowPage - 1) + ')">上一页</button>' +
+    '<button class="btn btn-outline"' + (state.flowPage >= pages ? ' disabled' : '') + ' onclick="setFlowPage(' + (state.flowPage + 1) + ')">下一页</button>';
+}
+function setFlowPage(page) {
+  state.flowPage = Math.max(1, page);
+  renderFlows();
+}
+
+/* ---------------- 初始化 ---------------- */
+openPage('books');
+</script>
+</body>
+</html>

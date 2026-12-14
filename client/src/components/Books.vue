@@ -4,7 +4,7 @@
       <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
         <div>
           <h1 class="h4 mb-1">书籍管理</h1>
-          <div class="text-muted small">维护书籍信息，管理借出与还回</div>
+          <div class="text-muted small">维护书籍信息，点击书名管理复本，按复本办理借出与还回</div>
         </div>
         <button type="button" class="btn btn-primary" @click="openAdd">新增图书</button>
       </div>
@@ -122,46 +122,48 @@
                 </template>
                 <template v-else>
                   <tr v-for="book in books" :key="book.id">
-                  <td>
-                    <input
-                      type="checkbox"
-                      class="form-check-input"
-                      :aria-label="`选择 ${book.title}`"
-                      :checked="isSelected(book.id)"
-                      @change="toggleRow(book.id, $event)" />
-                  </td>
-                  <td>{{ book.title }}</td>
-                  <td>{{ book.isbn }}</td>
-                  <td>{{ book.author }}</td>
-                  <td>{{ book.publisher }}</td>
-                  <td>{{ book.publishDate || '-' }}</td>
-                  <td>
-                    <span
-                      class="badge-status"
-                      :class="book.status === 'normal' ? 'badge-status-normal' : 'badge-status-disabled'">
-                      {{ book.status === 'normal' ? '正常' : '禁用' }}
-                    </span>
-                  </td>
-                  <td>{{ book.total }}</td>
-                  <td>{{ book.available }}</td>
-                  <td class="text-nowrap">
-                    <button type="button" class="btn btn-link btn-sm p-0 me-2" @click="openEdit(book)">修改</button>
-                    <button type="button" class="btn btn-link btn-sm p-0 me-2 text-danger" @click="requestDelete(book)">删除</button>
-                    <button
-                      type="button"
-                      class="btn btn-link btn-sm p-0 me-2"
-                      :disabled="borrowDisabled(book)"
-                      @click="openQuantity('borrow', book)">
-                      借出
-                    </button>
-                    <button
-                      type="button"
-                      class="btn btn-link btn-sm p-0"
-                      :disabled="returnDisabled(book)"
-                      @click="openQuantity('return', book)">
-                      还回
-                    </button>
-                  </td>
+                    <td>
+                      <input
+                        type="checkbox"
+                        class="form-check-input"
+                        :aria-label="`选择 ${book.title}`"
+                        :checked="isSelected(book.id)"
+                        @change="toggleRow(book.id, $event)" />
+                    </td>
+                    <td>
+                      <RouterLink class="link-title" :to="`/books/${book.id}`">{{ book.title }}</RouterLink>
+                    </td>
+                    <td>{{ book.isbn }}</td>
+                    <td>{{ book.author }}</td>
+                    <td>{{ book.publisher }}</td>
+                    <td>{{ book.publishDate || '-' }}</td>
+                    <td>
+                      <span
+                        class="status-badge"
+                        :class="book.status === 'normal' ? 'status-normal' : 'status-disabled'">
+                        {{ book.status === 'normal' ? '正常' : '禁用' }}
+                      </span>
+                    </td>
+                    <td>{{ book.total }}</td>
+                    <td>{{ book.available }}</td>
+                    <td class="text-nowrap">
+                      <button type="button" class="btn btn-link btn-sm p-0 me-2" @click="openEdit(book)">修改</button>
+                      <button type="button" class="btn btn-link btn-sm p-0 me-2 text-danger" @click="requestDelete(book)">删除</button>
+                      <button
+                        type="button"
+                        class="btn btn-link btn-sm p-0 me-2"
+                        :disabled="borrowDisabled(book) || copyLoading"
+                        @click="openBorrow(book)">
+                        借出
+                      </button>
+                      <button
+                        type="button"
+                        class="btn btn-link btn-sm p-0"
+                        :disabled="returnDisabled(book) || copyLoading"
+                        @click="openReturn(book)">
+                        还回
+                      </button>
+                    </td>
                   </tr>
                 </template>
               </tbody>
@@ -183,14 +185,17 @@
       @close="closeForm"
       @submit="handleFormSubmit" />
 
-    <QuantityModal
-      :visible="quantityModal.visible"
-      :mode="quantityModal.mode"
-      :book="quantityModal.book"
-      :saving="savingQuantity"
-      :error="quantityModal.error"
-      @close="closeQuantity"
-      @submit="handleQuantitySubmit" />
+    <BorrowReturnModal
+      :visible="borrowModal.visible"
+      :mode="borrowModal.mode"
+      :book="borrowModal.book"
+      :copies="borrowModal.copies"
+      :single-copy-id="borrowModal.singleCopyId"
+      :saving="savingBorrow"
+      :error="borrowModal.error"
+      :result="borrowModal.result"
+      @close="closeBorrow"
+      @submit="handleBorrowSubmit" />
 
     <ConfirmModal
       :visible="confirmModal.visible"
@@ -207,27 +212,30 @@
 </template>
 
 <script>
+import { RouterLink } from 'vue-router';
 import Alert from './Alert.vue';
 import BookFormModal from './BookFormModal.vue';
-import QuantityModal from './QuantityModal.vue';
+import BorrowReturnModal from './BorrowReturnModal.vue';
 import ConfirmModal from './ConfirmModal.vue';
 import {
   listBooks,
+  listCopies,
   createBook,
   updateBook,
   deleteBook,
   batchDeleteBooks,
-  borrowBook,
-  returnBook,
+  borrowCopies,
+  returnCopies,
   extractError,
 } from '../api/books';
 
 export default {
   name: 'Books',
   components: {
+    RouterLink,
     Alert,
     BookFormModal,
-    QuantityModal,
+    BorrowReturnModal,
     ConfirmModal,
   },
   data() {
@@ -242,12 +250,13 @@ export default {
       },
       selectedIds: [],
       loading: false,
+      copyLoading: false,
       savingForm: false,
-      savingQuantity: false,
+      savingBorrow: false,
       savingConfirm: false,
       alert: { visible: false, message: '', variant: 'success' },
       formModal: { visible: false, mode: 'add', book: null, serverErrors: {}, serverMessage: '' },
-      quantityModal: { visible: false, mode: 'borrow', book: null, error: '' },
+      borrowModal: { visible: false, mode: 'borrow', book: null, copies: [], singleCopyId: null, result: null, error: '' },
       confirmModal: { visible: false, title: '', lines: [], action: null },
       alertTimer: null,
     };
@@ -264,7 +273,7 @@ export default {
       return count > 0 && count < this.books.length;
     },
     anyModalVisible() {
-      return this.formModal.visible || this.quantityModal.visible || this.confirmModal.visible;
+      return this.formModal.visible || this.borrowModal.visible || this.confirmModal.visible;
     },
   },
   watch: {
@@ -336,10 +345,10 @@ export default {
       this.selectedIds = event.target.checked ? this.books.map((book) => book.id) : [];
     },
     borrowDisabled(book) {
-      return book.available <= 0 || book.status === 'disabled';
+      return book.status === 'disabled' || book.available <= 0;
     },
     returnDisabled(book) {
-      return book.available >= book.total;
+      return book.borrowed <= 0;
     },
     openAdd() {
       this.formModal = { visible: true, mode: 'add', book: null, serverErrors: {}, serverMessage: '' };
@@ -360,7 +369,7 @@ export default {
         : updateBook(this.formModal.book.id, payload);
       request.then(() => {
         this.formModal.visible = false;
-        this.showAlert(isAdd ? '新增成功' : '修改成功');
+        this.showAlert(isAdd ? '新增成功，请在复本页添加复本' : '修改成功');
         this.afterMutation();
       }).catch((error) => {
         const data = error && error.response && error.response.data;
@@ -435,31 +444,67 @@ export default {
     runConfirm() {
       if (this.confirmModal.action) this.confirmModal.action();
     },
-    openQuantity(mode, book) {
-      this.quantityModal = { visible: true, mode, book, error: '' };
+    openBorrow(book) {
+      if (this.borrowDisabled(book)) return;
+      this.openBorrowReturn('borrow', book);
     },
-    closeQuantity() {
-      if (!this.savingQuantity) this.quantityModal.visible = false;
+    openReturn(book) {
+      if (this.returnDisabled(book)) return;
+      this.openBorrowReturn('return', book);
     },
-    handleQuantitySubmit(quantity) {
-      this.savingQuantity = true;
-      this.quantityModal.error = '';
-      const current = this.quantityModal.book;
-      const isBorrow = this.quantityModal.mode === 'borrow';
-      const request = isBorrow ? borrowBook(current.id, quantity) : returnBook(current.id, quantity);
-      request.then(() => {
-        this.quantityModal.visible = false;
-        this.showAlert(isBorrow ? '借出成功' : '还回成功');
-        this.afterMutation();
+    openBorrowReturn(mode, book) {
+      this.copyLoading = true;
+      listCopies(book.id).then((response) => {
+        const all = (response.data && response.data.copies) || [];
+        const candidates = mode === 'borrow'
+          ? all.filter((copy) => copy.status === 'normal' && !copy.borrower)
+          : all.filter((copy) => Boolean(copy.borrower));
+        if (candidates.length === 0) {
+          this.showAlert(mode === 'borrow' ? '暂无可借复本' : '暂无借出中的复本', 'danger');
+          return;
+        }
+        this.borrowModal = {
+          visible: true,
+          mode,
+          book,
+          copies: candidates,
+          singleCopyId: null,
+          result: null,
+          error: '',
+        };
       }).catch((error) => {
-        this.quantityModal.error = extractError(error);
-        this.fetchBooks().then(() => {
-          const refreshed = this.books.find((book) => book.id === current.id);
-          if (refreshed) this.quantityModal.book = refreshed;
-          else this.quantityModal.visible = false;
-        });
+        this.showAlert(extractError(error), 'danger');
       }).finally(() => {
-        this.savingQuantity = false;
+        this.copyLoading = false;
+      });
+    },
+    closeBorrow() {
+      if (!this.savingBorrow) this.borrowModal.visible = false;
+    },
+    handleBorrowSubmit(payload) {
+      if (this.savingBorrow) return;
+      this.savingBorrow = true;
+      this.borrowModal.error = '';
+      const isBorrow = this.borrowModal.mode === 'borrow';
+      const book = this.borrowModal.book;
+      const request = isBorrow
+        ? borrowCopies(book.id, payload)
+        : returnCopies(book.id, payload);
+      request.then((response) => {
+        const data = response.data || {};
+        const failed = data.failed || [];
+        if (failed.length === 0) {
+          this.borrowModal.visible = false;
+          this.showAlert(data.message || (isBorrow ? '借出完成' : '还回完成'));
+        } else {
+          this.borrowModal.result = data;
+        }
+        this.fetchBooks();
+      }).catch((error) => {
+        this.borrowModal.error = extractError(error);
+        this.fetchBooks();
+      }).finally(() => {
+        this.savingBorrow = false;
       });
     },
   },
@@ -477,20 +522,12 @@ export default {
 .check-col {
   width: 40px;
 }
-.badge-status {
-  display: inline-block;
-  padding: 2px 9px;
-  border-radius: 10px;
-  font-size: 12px;
-  line-height: 18px;
+.link-title {
+  color: #0d6efd;
+  text-decoration: none;
 }
-.badge-status-normal {
-  background: #e3f4ec;
-  color: #1d7554;
-}
-.badge-status-disabled {
-  background: #eceeed;
-  color: #6d7a76;
+.link-title:hover {
+  text-decoration: underline;
 }
 .toast-wrap {
   position: fixed;

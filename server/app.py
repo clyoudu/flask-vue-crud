@@ -62,7 +62,7 @@ def create_app(config=None):
 
     @app.errorhandler(NotFound)
     def handle_not_found(error):
-        return jsonify({'status': 'error', 'message': '图书不存在'}), 404
+        return jsonify({'status': 'error', 'message': error.message}), 404
 
     @app.errorhandler(Conflict)
     def handle_conflict(error):
@@ -117,8 +117,13 @@ def create_app(config=None):
             'failed': failed,
         })
 
-    @app.route('/books/<book_id>', methods=['PUT', 'DELETE'])
+    @app.route('/books/<book_id>', methods=['GET', 'PUT', 'DELETE'])
     def single_book(book_id):
+        if request.method == 'GET':
+            book = storage.get_book(get_db(), book_id)
+            if book is None:
+                raise NotFound()
+            return jsonify({'status': 'success', 'book': book})
         if request.method == 'PUT':
             book = storage.update_book(get_db(), book_id, json_body())
             return jsonify({
@@ -126,29 +131,97 @@ def create_app(config=None):
                 'message': '修改成功',
                 'book': book,
             })
-        if not storage.delete_book(get_db(), book_id):
-            raise NotFound(book_id)
+        storage.delete_book(get_db(), book_id)
         return jsonify({'status': 'success', 'message': '删除成功'})
+
+    @app.route('/books/<book_id>/copies', methods=['GET', 'POST'])
+    def copies_collection(book_id):
+        if request.method == 'GET':
+            data = storage.get_copies(get_db(), book_id)
+            return jsonify({'status': 'success', **data})
+        data = validation.validate_copy_payload(json_body())
+        copy = storage.create_copy(get_db(), book_id, data)
+        return jsonify({
+            'status': 'success',
+            'message': '新增复本成功',
+            'copy': copy,
+        }), 201
+
+    @app.route('/books/<book_id>/copies/<copy_id>', methods=['PUT', 'DELETE'])
+    def single_copy(book_id, copy_id):
+        if request.method == 'PUT':
+            data = validation.validate_copy_payload(json_body())
+            copy = storage.update_copy(get_db(), book_id, copy_id, data)
+            return jsonify({
+                'status': 'success',
+                'message': '修改复本成功',
+                'copy': copy,
+            })
+        storage.delete_copy(get_db(), book_id, copy_id)
+        return jsonify({'status': 'success', 'message': '删除复本成功'})
 
     @app.route('/books/<book_id>/borrow', methods=['POST'])
     def borrow_book(book_id):
-        quantity = validation.validate_quantity(json_body(), 'borrow')
-        book = storage.borrow_book(get_db(), book_id, quantity)
+        copy_ids, operator, remark = validation.validate_batch_action(
+            json_body(), 'borrow')
+        result = storage.borrow_copies(
+            get_db(), book_id, copy_ids, operator, remark)
+        message = '借出完成：成功 %d 个，失败 %d 个' % (
+            len(result['succeeded']), len(result['failed']))
         return jsonify({
             'status': 'success',
-            'message': '借出成功',
-            'book': book,
+            'message': message,
+            **result,
         })
 
     @app.route('/books/<book_id>/return', methods=['POST'])
     def return_book(book_id):
-        quantity = validation.validate_quantity(json_body(), 'return')
-        book = storage.return_book(get_db(), book_id, quantity)
+        copy_ids, operator, remark = validation.validate_batch_action(
+            json_body(), 'return')
+        result = storage.return_copies(
+            get_db(), book_id, copy_ids, operator, remark)
+        message = '还回完成：成功 %d 个，失败 %d 个' % (
+            len(result['succeeded']), len(result['failed']))
         return jsonify({
             'status': 'success',
-            'message': '还回成功',
-            'book': book,
+            'message': message,
+            **result,
         })
+
+    @app.route('/books/<book_id>/copies/<copy_id>/disable', methods=['POST'])
+    def disable_copy(book_id, copy_id):
+        data = validation.validate_disable_payload(json_body())
+        copy = storage.set_copy_status(
+            get_db(), book_id, copy_id, 'disable',
+            data['operator'], data['reason'])
+        return jsonify({
+            'status': 'success',
+            'message': '已禁用复本',
+            'copy': copy,
+        })
+
+    @app.route('/books/<book_id>/copies/<copy_id>/enable', methods=['POST'])
+    def enable_copy(book_id, copy_id):
+        data = validation.validate_enable_payload(json_body())
+        copy = storage.set_copy_status(
+            get_db(), book_id, copy_id, 'enable', data['operator'])
+        return jsonify({
+            'status': 'success',
+            'message': '已启用复本',
+            'copy': copy,
+        })
+
+    @app.route('/books/<book_id>/copies/<copy_id>/flows', methods=['GET'])
+    def copy_flows(book_id, copy_id):
+        page = validation.validate_page(request.args)
+        data = storage.list_copy_flows(get_db(), book_id, copy_id, page)
+        return jsonify({'status': 'success', **data})
+
+    @app.route('/flows', methods=['GET'])
+    def global_flows():
+        filters = validation.validate_flow_filters(request.args)
+        data = storage.list_flows(get_db(), filters)
+        return jsonify({'status': 'success', **data})
 
     return app
 

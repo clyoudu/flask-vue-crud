@@ -7,6 +7,9 @@
           <li class="nav-item">
             <RouterLink class="nav-link" :class="{ active: isBooksPage }" to="/">书籍管理</RouterLink>
           </li>
+          <li class="nav-item">
+            <RouterLink class="nav-link" :class="{ active: isFlowsPage }" to="/flows">操作流水</RouterLink>
+          </li>
         </ul>
       </div>
     </nav>
@@ -19,7 +22,8 @@ import { computed } from 'vue'
 import { RouterLink, RouterView, useRoute } from 'vue-router'
 
 const route = useRoute()
-const isBooksPage = computed(() => route.name === 'Books')
+const isBooksPage = computed(() => route.name === 'Books' || route.name === 'BookCopies')
+const isFlowsPage = computed(() => route.name === 'Flows')
 </script>
 
 <style>
@@ -45,5 +49,46 @@ const isBooksPage = computed(() => route.name === 'Books')
 }
 .app-navbar .nav-link.active {
   font-weight: 600;
+}
+.status-badge {
+  display: inline-block;
+  padding: 2px 9px;
+  border-radius: 10px;
+  font-size: 12px;
+  line-height: 18px;
+  white-space: nowrap;
+}
+.status-normal {
+  background: #e3f4ec;
+  color: #1d7554;
+}
+.status-disabled {
+  background: #eceeed;
+  color: #6d7a76;
+}
+.status-instock {
+  background: #e7f1ff;
+  color: #0b5ed7;
+}
+.status-borrowed {
+  background: #fff3d6;
+  color: #8a6100;
+}
+.action-borrow {
+  background: #e7f1ff;
+  color: #0b5ed7;
+}
+.action-return,
+.action-enable {
+  background: #e3f4ec;
+  color: #1d7554;
+}
+.action-disable {
+  background: #f8e3e3;
+  color: #a93226;
+}
+.action-maint {
+  background: #eceeed;
+  color: #6d7a76;
 }
 </style>
