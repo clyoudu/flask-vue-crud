@@ -487,6 +487,7 @@ const books = [];
 const copies = [];
 const flows = [];
 let batchSeed = 1;
+const lastCopyNo = {};
 
 function seedBook(id, title, isbn, author, publisher, publishDate, status, total, available) {
   books.push({ id, title, isbn, author, publisher, publishDate: publishDate || null, status, seedTotal: total, seedAvailable: available });
@@ -567,6 +568,11 @@ seededFlow('b6', 1, 'return', '孙悦', '', 25);
 seededFlow('b6', 1, 'copyUpdate', '管理员', '备注：书脊磨损 → 书脊修复', 26);
 seededFlow('b6', 2, 'disable', '周强', '书页缺失', 30);
 
+/* 书籍级持久序列：删除复本不回退，保证编号不复用 */
+books.forEach(function (b) {
+  lastCopyNo[b.id] = copiesOf(b.id).reduce(function (max, c) { return Math.max(max, c.copyNo); }, 0);
+});
+
 /* ---------------- 查询与派生 ---------------- */
 function findBook(id) { return books.find(function (b) { return b.id === id; }) || null; }
 function findCopy(id) { return copies.find(function (c) { return c.id === id; }) || null; }
@@ -583,9 +589,8 @@ function derived(bookId) {
     disabled: list.filter(function (c) { return c.status === 'disabled'; }).length
   };
 }
-function maxCopyNo(bookId) {
-  const list = copiesOf(bookId);
-  return list.reduce(function (max, c) { return Math.max(max, c.copyNo); }, 0);
+function nextCopyNo(bookId) {
+  return (lastCopyNo[bookId] || 0) + 1;
 }
 
 function addFlow(bookId, copyId, action, operator, remark, at) {
@@ -1057,6 +1062,7 @@ function deleteBookFlow(book) {
   }
   const index = books.findIndex(function (b) { return b.id === book.id; });
   if (index >= 0) books.splice(index, 1);
+  delete lastCopyNo[book.id];
   for (let i = copies.length - 1; i >= 0; i -= 1) {
     if (copies[i].bookId === book.id) copies.splice(i, 1);
   }
@@ -1087,6 +1093,7 @@ function requestBatchDelete() {
         if (borrowed.length > 0) { failed.push(b.title + '：存在借出中的复本'); return; }
         const index = books.findIndex(function (item) { return item.id === id; });
         if (index >= 0) books.splice(index, 1);
+        delete lastCopyNo[id];
         for (let i = copies.length - 1; i >= 0; i -= 1) {
           if (copies[i].bookId === id) copies.splice(i, 1);
         }
@@ -1171,12 +1178,12 @@ function openCopyForm(copyId) {
   if (!book) return;
   const copy = copyId ? findCopy(copyId) : null;
   const isEdit = !!copy;
-  const copyNo = isEdit ? copy.copyNo : maxCopyNo(book.id) + 1;
+  const copyNo = isEdit ? copy.copyNo : nextCopyNo(book.id);
 
   const body =
     '<div class="field"><label class="form-label">复本编号</label>' +
       '<input class="form-control" value="' + copyNo + '" disabled>' +
-      '<div class="hint">书内自动编号，不可编辑；位置末段须等于该编号。</div></div>' +
+      '<div class="hint">书内自动编号（历史已用最大编号 +1，删除后不复用），不可编辑；位置末段须等于该编号。</div></div>' +
     '<div class="field"><label class="form-label" for="cf-location">位置 <span class="text-danger">*</span></label>' +
       '<input id="cf-location" class="form-control" maxlength="32" placeholder="F1-Z18-S2-L5-5-' + copyNo + '" value="' + esc(copy ? copy.location : '') + '">' +
       '<div class="hint">形如 F1-Z18-S2-L5-5-' + copyNo + '：1楼18区第2排第5层第5格，末段为复本编号。</div>' +
@@ -1223,6 +1230,7 @@ function openCopyForm(copyId) {
         location: location, status: 'normal', remark: remark, borrower: null
       };
       copies.push(created);
+      lastCopyNo[book.id] = copyNo;
       addFlow(book.id, created.id, 'copyCreate', operator || null, '新增复本（位置 ' + location + '）');
       toast('新增复本成功');
     }
