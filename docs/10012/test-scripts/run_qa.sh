@@ -26,12 +26,17 @@ SERVER_PID=""
 start_server() {
   local db_path="$1"
   local seed_flag="$2"
-  (cd "$SERVER_DIR" && BOOKS_DB_PATH="$db_path" SEED_DEMO_DATA="$seed_flag" \
+  (cd "$SERVER_DIR" && exec env BOOKS_DB_PATH="$db_path" SEED_DEMO_DATA="$seed_flag" \
     FLASK_APP=app.py python3 -m flask run --no-reload --port "$PORT" \
     >>"$LOG_PATH" 2>&1) &
   SERVER_PID=$!
   for _ in $(seq 1 150); do
     if curl -fsS "$BASE_URL/ping" >/dev/null 2>&1; then
+      if ! kill -0 "$SERVER_PID" 2>/dev/null; then
+        echo "server process exited before ready; log:" >&2
+        cat "$LOG_PATH" >&2
+        exit 1
+      fi
       echo "server ready: db=$db_path seed=$seed_flag pid=$SERVER_PID"
       return 0
     fi
@@ -47,6 +52,12 @@ stop_server() {
     kill "$SERVER_PID" 2>/dev/null || true
     wait "$SERVER_PID" 2>/dev/null || true
     SERVER_PID=""
+    for _ in $(seq 1 50); do
+      curl -fsS "$BASE_URL/ping" >/dev/null 2>&1 || return 0
+      sleep 0.1
+    done
+    echo "port $PORT still serving after stop_server" >&2
+    exit 1
   fi
 }
 

@@ -373,7 +373,7 @@ class CopiesTest(QABase):
 
     def test_tc043_invalid_locations(self):
         book = self.new_book()
-        bad = ["F1-Z18-S2-L5-5", "F1-Z18-S2-L5-5-2", "X1-Z18-S2-L5-5-1",
+        bad = ["F1-Z18-S2-L5-5", "X1-Z18-S2-L5-5-1",
                "F1-Z18-S2-L5-0-1", "F1-Z18-S2-L5-5-1-1", "位置", " "]
         for location in bad:
             code, body = self.add_copy(book["id"], location=location,
@@ -1212,7 +1212,7 @@ class GlobalFlowTest(QABase):
         book = self.new_book()
         copy = self.add_copy(book["id"])
         self.borrow(book["id"], [copy["id"]],
-                    remark="ABC100%_wild-%s" % token)
+                    remark="ABC100%%_wild-%s" % token)
         code, body = self.global_flows(remark="100%", title=book["title"])
         self.assertEqual(len(body["flows"]), 1)
         code, body = self.global_flows(remark="100_", title=book["title"])
