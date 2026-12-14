@@ -3,20 +3,20 @@
 - 需求编号：10012「添加书籍复本管理」
 - 仓库：flask-vue-crud
 - 分支：`autowonder/10047/attempt-3/flask-vue-crud`
-- 设计基线：`46015a1ea695af4d9a6df5b484bd7ba6fb293cfa`
-- 输入：`docs/10012/prd.md`（v1.0）、`docs/10012/prototype.md`、`docs/10012/prototype.html`
-- 版本：v1.0（2026-12-14，首次设计）
+- 设计基线：`a2b78c272f8bd66831243f4c7e2db0f8d7599b78`
+- 输入：`docs/10012/prd.md`（v1.1）、`docs/10012/prototype.md`、`docs/10012/prototype.html`
+- 版本：v1.1（2026-12-14，返工修订：复本编号严格不复用，变更摘要见第 15 节）
 
 ## 1. 需求与验收标准引用
 
-本设计实现 `docs/10012/prd.md` 的 FR-01～FR-12、第 7 节业务规则与 AC-01～AC-32，不新增、不删减需求范围。
+本设计实现 `docs/10012/prd.md`（v1.1）的 FR-01～FR-12、第 7 节业务规则与 AC-01～AC-33，不新增、不删减需求范围。
 
 - 界面：顶部导航两项、书籍列表改造、复本二级页、全局操作流水页（原型 `docs/10012/prototype.html`）。
 - 数据：复本实体、操作流水、书籍 total/available 改为只读派生、8 本存量书迁移。
 - 规则：复本编号与位置、借出/还回/禁用/启用、禁用禁借禁还、批次流水、92 天查询窗口、书籍删除约束。
 - 非功能：持久化（NFR-01）、借还原子性与并发唯一（NFR-02）、P95 ≤ 500ms（NFR-03）、浏览器兼容（NFR-04）、服务端校验与错误不泄露（NFR-05）。
 
-PRD 12.3 七项实现级默认值逐项确认见第 12 节；PRD 7.4/12.3-6「不复用」与 AC-05「最大编号+1」的措辞冲突及本设计口径见 4.6.2，不阻塞实现。
+PRD 12.3 七项实现级默认值逐项确认见第 12 节；PRD v1.1 已将复本编号统一为「历史已用最大编号 +1，删除不回收不复用」（5.2/6.5/7.4-1/12.3-6、AC-05，新增 AC-33），本设计按该口径实现，见 4.6.2/4.6.3。
 
 ## 2. 现状、目标、范围与约束
 
@@ -119,6 +119,7 @@ flowchart LR
 | total/available 存储方式 | **不落库，查询时按复本聚合派生**；另派生 `borrowed` | PRD 7.8-4「实时从复本数据计算，不单独存储」；现有列语义不再成立（禁用复本使 `total-available` 混含借出与禁用） |
 | books 表改造 | 事务内重建表，移除 `total/available` 与旧 CHECK | SQLite 无法直接删除 CHECK；PRD 允许 0 复本（`CHECK(total>=1)` 冲突） |
 | 复本删除/书籍删除 | copies 对 books 外键 `ON DELETE CASCADE`；flows 不建外键、保留快照 | PRD 5.3、6.11、AC-26「流水保留快照」 |
+| 复本编号来源 | **`books.last_copy_no` 书籍级持久序列**：新增取 `last+1` 并在同事务推进，删除复本不回退 | PRD v1.1 5.2/6.5/7.4-1、AC-33「历史已用最大+1，删除不回收不复用」；原型 `lastCopyNo` 同口径（`prototype.html:570-594,1233`） |
 | 借出原子性 | 每复本单条条件 UPDATE（`status='normal' AND borrower IS NULL`）+ `BEGIN IMMEDIATE` 事务 | 复用 10011 已验证的条件更新思路（`storage.py:256-283`），满足 AC-29 |
 | 批量借还语义 | 逐条执行、成功项不回滚、返回成功/失败清单，HTTP 200 | PRD 6.6/6.7、AC-11；与现有批量删除返回风格一致（`app.py:108-118`） |
 | 流水时间 | 存服务器本地时间 `YYYY-MM-DDTHH:MM:SS`（无时区后缀），按日期字符串区间过滤；前端原样展示 | PRD 7.7-3 本地自然日、12.3-5 默认 UTC+8；部署与应用同机同时区，避免引入时区库 |
@@ -141,6 +142,7 @@ CREATE TABLE IF NOT EXISTS books (
   publish_date TEXT NULL,
   status       TEXT NOT NULL DEFAULT 'normal'
                CHECK (status IN ('normal','disabled')),
+  last_copy_no INTEGER NOT NULL DEFAULT 0 CHECK (last_copy_no >= 0),
   created_at   TEXT NOT NULL,
   updated_at   TEXT NOT NULL
 );
@@ -149,6 +151,7 @@ CREATE INDEX IF NOT EXISTS idx_books_publish_date ON books(publish_date);
 ```
 
 - 移除 `total/available` 列及 `CHECK(total>=1)`；`id/isbn/status/时间戳` 语义不变。
+- `last_copy_no` 是该书历史分配过的最大复本编号，仅由新增复本事务推进（4.6.3）：新书为 0、迁移书为旧 `total`；删除复本不变，删除书籍随行删除（同 ISBN 重建为新书，从 0 起，首个复本编号 1）。
 - 原 `CREATE INDEX` 在表重建后重新创建（DROP TABLE 会一并删除旧索引）。
 
 ### 4.2 copies（新增）
@@ -172,7 +175,7 @@ CREATE INDEX IF NOT EXISTS idx_copies_book_status ON copies(book_id, status);
 CREATE INDEX IF NOT EXISTS idx_copies_book_borrower ON copies(book_id, borrower);
 ```
 
-- `copy_no` 书内唯一，由服务端分配（见 4.6），不可编辑。
+- `copy_no` 书内唯一，由服务端按 `books.last_copy_no` 持久序列分配（见 4.6），不可编辑。
 - `location` 新复本必填（应用层校验）；迁移复本为 `NULL`，展示为 `-`。
 - `borrower` 非空即“借出中”；还回置 `NULL`。
 - 借还状态不单独存列，避免与 `borrower` 不一致。
@@ -228,6 +231,8 @@ CREATE TABLE IF NOT EXISTS schema_meta (
 | available | `COUNT(status='normal' AND borrower IS NULL)` | 只读派生 |
 | borrowed | `COUNT(borrower IS NOT NULL)` | 新增派生，供还回按钮判断 |
 
+`books.last_copy_no` 为内部编号序列，不对外返回；复本列表接口以 `nextCopyNo` 暴露下一编号（见 7.3）。
+
 **Copy**：
 
 | JSON | DB 列 | 说明 |
@@ -264,7 +269,7 @@ flowchart TD
   A[init_schema 连接数据库] --> B{PRAGMA table_info(books)<br/>存在 total 列?}
   B -- 否 --> E[创建 copies/flows/schema_meta（IF NOT EXISTS）]
   B -- 是 --> C[BEGIN IMMEDIATE<br/>读取旧 books 全部行]
-  C --> D[CREATE books_v2 → INSERT ... SELECT → DROP books → RENAME → 重建索引]
+  C --> D[CREATE books_v2（含 last_copy_no=旧 total）→ INSERT ... SELECT → DROP books → RENAME → 重建索引]
   D --> F[对每行按 total/available 生成复本 1..total]
   F --> G[写 schema_meta schema_version=2]
   G --> H[COMMIT]
@@ -276,13 +281,14 @@ flowchart TD
 
 1. 每本旧书生成 `copy_no = 1..legacy_total`，`status='normal'`，`location=NULL`，`remark=NULL`。
 2. 前 `legacy_available` 个复本 `borrower=NULL`（在库）；其余 `borrower='历史数据'`（借出中）。
-3. 不生成任何历史流水。
-4. 书籍 `status` 原样保留；禁用书的复本仍为正常、在库，借出由书籍状态阻断。
-5. 迁移在单一 `BEGIN IMMEDIATE` 事务内完成；SQLite DDL 可回滚，异常时旧表保持原状。升级前建议复制 `books.db` 备份。
-6. 幂等：迁移后 `books` 不再有 `total` 列，重复启动直接跳过；`copies/flows` 使用 `IF NOT EXISTS`。
-7. 迁移期间应单实例启动（避免两个进程同时重建表），部署说明中注明。
+3. `books_v2` 每行同时写入 `last_copy_no = 旧 total`（该书历史已分配的最大编号），使迁移后新增从 `total+1` 起；非迁移的新书为 0。
+4. 不生成任何历史流水。
+5. 书籍 `status` 原样保留；禁用书的复本仍为正常、在库，借出由书籍状态阻断。
+6. 迁移在单一 `BEGIN IMMEDIATE` 事务内完成；SQLite DDL 可回滚，异常时旧表保持原状。升级前建议复制 `books.db` 备份。
+7. 幂等：迁移后 `books` 不再有 `total` 列，重复启动直接跳过；`copies/flows` 使用 `IF NOT EXISTS`。`last_copy_no` 只随本次重建写入一次，重复启动不回退。
+8. 迁移期间应单实例启动（避免两个进程同时重建表），部署说明中注明。
 
-种子数据：`SEED_BOOKS`（`storage.py:48-73`）保留原 total/available 作为迁移输入；books 为空时先插入书籍，再用同一规则生成复本（如《流畅的 Python》3 个复本：1 在库、2 个“历史数据”借出中）。种子环境共 21 个复本（15 在库、6 借出中），位置为空、无流水。原型中的富演示位置属于原型虚构数据，不进入种子初始化；实现以 PRD 6.12/AC-28 为准。
+种子数据：`SEED_BOOKS`（`storage.py:48-73`）保留原 total/available 作为迁移输入；books 为空时先插入书籍（`last_copy_no=0`），再用同一规则生成复本并置 `last_copy_no=seed total`（如《流畅的 Python》3 个复本：1 在库、2 个“历史数据”借出中）。种子环境共 21 个复本（15 在库、6 借出中），位置为空、无流水。原型中的富演示位置属于原型虚构数据，不进入种子初始化；实现以 PRD 6.12/AC-28 为准。
 
 ### 4.6 复本编号与位置
 
@@ -295,19 +301,44 @@ flowchart TD
 - 末段数值必须等于该复本编号；
 - 位置不要求全局唯一（PRD 7.4-4）。
 
-校验正则 `^F\d+-Z\d+-S\d+-L\d+-\d+-\d+$` 后再做数值与长度校验（与原型 `prototype.html:1158-1167` 一致，接受前导零，按数值比较末段）。
+校验正则 `^F\d+-Z\d+-S\d+-L\d+-\d+-\d+$` 后再做数值与长度校验（与原型 `prototype.html:1165-1174` 一致，接受前导零，按数值比较末段）。
 
-#### 4.6.2 编号生成口径（与 PRD 措辞的差异说明）
+#### 4.6.2 编号生成口径（历史已用最大 +1，严格不复用）
 
-PRD 5.2/7.4/12.3-6 同时写有「取现有最大编号+1」与「删除后不回收、不复用」；当被删除的是当前最大编号时两者互斥（复用 N 或分配 N+1）。AC-05 与原型 `maxCopyNo()+1`（`prototype.html:586-589`、`1174`）均按“现有最大+1”。
+依据：产品答疑定稿 B（评论 #10053）；PRD v1.1 已统一 5.2、6.5、7.4-1、12.3-6 与 AC-05，并新增 AC-33：**新增编号 = 该书历史已使用过的最大编号 +1（首次为 1），删除复本不回收、不复用**。
 
-本设计口径：**新增编号 = 该书现存复本最大 `copy_no` + 1（首次为 1）**；“删除后不回收”解释为删除不触发其他复本重排或回填。依据：需求决策人确认的 Q6 仅要求“书内唯一正整数自动生成”；AC-05 与产品原型一致且可测。若后续产品明确要求“删除最高编号后也不复用”，按附录 A 改为持久化序列实现，其余设计不变。
+实现为书籍级持久序列 `books.last_copy_no`：
+
+- 新书 `last_copy_no = 0` → 首个复本编号 1；
+- 迁移书 `last_copy_no = 旧 total`；种子书 `last_copy_no = seed total`；
+- 新增复本成功时 `next = last_copy_no + 1` 并推进序列；删除复本不修改序列；
+- 删除书籍时序列随行删除；同 ISBN/书名重建为新书，序列从 0 起、首个复本编号 1；
+- 序列只增不减，等于历史分配过的最大编号，与 `MAX(copy_no)` 的差值仅来自已删除编号。
+
+示例（AC-33）：现有编号 1、2、3 → 删除 3 → 新增编号 4；继续删除全部复本后再新增，编号仍为 5（序列不回退）。
 
 #### 4.6.3 分配与并发
 
-- 新增复本在 `BEGIN IMMEDIATE` 事务内读取 `MAX(copy_no)+1` 并插入；`UNIQUE(book_id, copy_no)` 兜底。
-- 服务端以事务内分配的编号校验提交位置的末段；若与前端展示的 `nextCopyNo` 不一致（并发新增），返回 409「复本编号已更新，请刷新后重试」，事务回滚，不消耗编号。
-- 编号上限 999,999；超出返回 409「复本编号已达上限」。
+新增复本在单一 `BEGIN IMMEDIATE` 事务内完成（伪代码）：
+
+```text
+BEGIN IMMEDIATE
+  book = SELECT last_copy_no FROM books WHERE id = :book_id
+         -- 不存在 → 404「图书不存在」，回滚
+  next = book.last_copy_no + 1
+         -- next > 999999 → 409「复本编号已达上限」，回滚
+  校验位置格式与各数值段（400，回滚）
+  位置末段 != next → 409「复本编号已更新，请刷新后重试」，回滚
+  UPDATE books SET last_copy_no = :next WHERE id = :book_id
+  INSERT INTO copies (..., copy_no = :next, ...)
+  INSERT INTO flows (action='copyCreate', ...)
+COMMIT
+```
+
+- 任何失败（400 位置错误、404、409 末段不一致或超过上限、唯一键冲突）都整体回滚，`last_copy_no` 不变，失败请求不消耗编号。
+- 并发新增由 `BEGIN IMMEDIATE` 串行化：后到请求读到已推进的序列；若提交位置末段仍是旧编号，返回 409 提示刷新（前端刷新后按新 `nextCopyNo` 重试），若已匹配新编号则直接成功。
+- `UNIQUE(book_id, copy_no)` 兜底；序列只增不减，正常路径不会与现存编号冲突。
+- 推进序列的 `UPDATE` 不刷新 `books.updated_at`：该字段仅表示书籍信息变更，书籍列表按 `created_at` 排序，不受影响。
 
 ### 4.7 一致性不变量
 
@@ -316,6 +347,7 @@ PRD 5.2/7.4/12.3-6 同时写有「取现有最大编号+1」与「删除后不�
 3. 借出中复本不可禁用、不可删除；禁用复本不可借出、不可还回。
 4. 复本删除/书籍删除不改写任何已有流水；流水快照保持操作时值。
 5. `books` 不存库存计数，任何读路径都从 `copies` 聚合，杜绝计数漂移。
+6. `books.last_copy_no` = 该书历史分配过的最大复本编号，只增不减；仅经 4.6.3 事务推进，删除复本/书籍不回收（书籍删除随行消失），且恒有 `last_copy_no >= COALESCE(MAX(copies.copy_no), 0)`。
 
 ## 5. 后端方案
 
@@ -323,7 +355,7 @@ PRD 5.2/7.4/12.3-6 同时写有「取现有最大编号+1」与「删除后不�
 
 | 文件 | 内容 |
 | --- | --- |
-| `server/storage.py` | `init_schema()`（含迁移）、`seed_demo_books()`、`list_books/get_book/insert_book/update_book/delete_book/delete_many`、`list_copies/get_copy/create_copy/update_copy/delete_copy`、`borrow_copies/return_copies`、`set_copy_status`、`list_flows/count_flows`、`row_to_book/row_to_copy/row_to_flow`、`now_local_iso()`、`_write_flow()`、聚合子查询 |
+| `server/storage.py` | `init_schema()`（含迁移、`last_copy_no` 写入）、`seed_demo_books()`、`list_books/get_book/insert_book/update_book/delete_book/delete_many`、`list_copies/get_copy/create_copy`（4.6.3 序列分配）、`update_copy/delete_copy`、`borrow_copies/return_copies`、`set_copy_status`、`list_flows/count_flows`、`row_to_book/row_to_copy/row_to_flow`、`now_local_iso()`、`_write_flow()`、聚合子查询 |
 | `server/validation.py` | 现有书籍校验（删除 total/available 分支）、`validate_location`、`validate_copy_payload`、`validate_operator`、`validate_copy_ids`、`validate_batch_action`、`validate_disable_payload`、`validate_enable_payload`、`validate_flow_filters`、`validate_page` |
 | `server/app.py` | 新增/调整第 7 节全部路由；`NotFound` 支持自定义消息（复本不存在）；`Conflict`→409；错误处理沿用现有 JSON 结构 |
 
@@ -367,17 +399,17 @@ WHERE ... ORDER BY b.created_at DESC, b.id DESC;
 ```
 
 - **详情**：`GET /books/<id>` 同构单行查询；不存在 404「图书不存在」。
-- **新增**：校验 → 插入（`uuid4().hex`、时间戳）→ 201；total/available 恒为 0；ISBN 冲突 409「ISBN 已存在」。
-- **修改**：`BEGIN IMMEDIATE` → 读当前行（404）→ 校验（ISBN 不可变）→ 原地 UPDATE；不触碰复本与流水快照。
-- **删除**：`BEGIN IMMEDIATE` → 不存在 404；存在借出中复本（`borrower IS NOT NULL`）→ 409「存在借出中的复本，无法删除」；否则删除书籍（copies 级联），flows 保留。
+- **新增**：校验 → 插入（`uuid4().hex`、时间戳、`last_copy_no=0`）→ 201；total/available 恒为 0；ISBN 冲突 409「ISBN 已存在」。
+- **修改**：`BEGIN IMMEDIATE` → 读当前行（404）→ 校验（ISBN 不可变）→ 原地 UPDATE；不触碰复本、流水快照与 `last_copy_no`。
+- **删除**：`BEGIN IMMEDIATE` → 不存在 404；存在借出中复本（`borrower IS NOT NULL`）→ 409「存在借出中的复本，无法删除」；否则删除书籍（copies 级联、`last_copy_no` 随行删除，flows 保留）。同 ISBN 重建为新书，序列从 0 起。
 - **批量删除**：去重、≤100；逐条执行；借出中的书籍进入 `failed`（`{"id","message":"存在借出中的复本，无法删除"}`），其余删除；成功项不回滚，HTTP 200。
 
 ### 5.4 复本维护
 
-- **列表**：`GET /books/<book_id>/copies` 校验书籍存在；按 `copy_no ASC` 返回；同时返回 `stats` 与 `nextCopyNo`。
-- **新增**：`BEGIN IMMEDIATE` → 书籍存在（404）→ 分配编号（4.6.3）→ 位置末段校验 → 插入 `status='normal', borrower=NULL` → 写 `copyCreate` 流水（备注 `新增复本（位置 X）`，操作人可空）→ 201。
+- **列表**：`GET /books/<book_id>/copies` 校验书籍存在；按 `copy_no ASC` 返回；同时返回 `stats` 与 `nextCopyNo`（= `books.last_copy_no + 1`，删除最高的复本后不回退，可能大于「现存最大编号 + 1」）。
+- **新增**：`BEGIN IMMEDIATE` → 书籍存在（404）→ 按 4.6.3 读取并分配 `next = last_copy_no + 1`，位置末段须等于 `next`（不符 409）→ 校验通过后推进序列 → 插入 `status='normal', borrower=NULL` → 写 `copyCreate` 流水（备注 `新增复本（位置 X）`，操作人可空）→ 201；任一步失败整体回滚，不消耗编号。
 - **修改**：`BEGIN IMMEDIATE` → 复本存在且属于该书（404「复本不存在」）→ 位置必填、末段=现有编号；备注可空 → 计算变更摘要（`位置：旧→新；备注：旧→新`，无变化为 `无字段变化`）→ UPDATE → 写 `copyUpdate` 流水（快照取更新后位置/备注，备注为摘要，操作人可空）→ 200。
-- **删除**：`BEGIN IMMEDIATE` → 存在（404）；`borrower` 非空 → 409「借出中的复本不可删除」；先写 `copyDelete` 流水（备注含编号/位置/备注快照，操作人空）→ 删除复本 → 200。流水保留。
+- **删除**：`BEGIN IMMEDIATE` → 存在（404）；`borrower` 非空 → 409「借出中的复本不可删除」；先写 `copyDelete` 流水（备注含编号/位置/备注快照，操作人空）→ 删除复本 → 200。流水保留，`last_copy_no` 不变（编号不复用）。
 
 ### 5.5 借出/还回（批量）
 
@@ -477,13 +509,13 @@ flowchart TD
 | `QuantityModal.vue` | 删除 | 被 `BorrowReturnModal.vue` 取代 |
 | `BorrowReturnModal.vue` | 新增 | 复本多选（表头全选、已选数量）、当前借出人列（还回）、操作人（借出人/还回人）必填、备注选填；单复本入口默认勾选且不可取消；展示成功/失败清单 |
 | `BookCopies.vue` | 新增 | 返回链接、书籍信息、4 项统计、复本表格（编号/位置/状态+借还状态+借出人/备注/操作）、空态/错误态；挂载时并行加载书籍与复本 |
-| `CopyFormModal.vue` | 新增 | 编号只读（取 `nextCopyNo`）、位置必填（占位 `F1-Z18-S2-L5-5-{编号}`）、备注≤200、操作人选填；新增/修改共用 |
+| `CopyFormModal.vue` | 新增 | 编号只读（取 `nextCopyNo`，书籍级序列，删除后不回退）、位置必填（占位 `F1-Z18-S2-L5-5-{编号}`）、备注≤200、操作人选填；新增/修改共用 |
 | `CopyStatusModal.vue` | 新增 | 禁用（禁用人+原因）/启用（启用人）；借出中禁用禁止打开 |
 | `CopyFlowModal.vue` | 新增 | 复本流水只读列表：时间/类型/操作人/备注，20 条/页，空态「暂无流水」 |
 | `Flows.vue` | 新增 | 5 个模糊输入、类型下拉、起止日期（默认最近 92 天）、搜索/重置、结果表、分页、空态/错误 |
 | `PaginationBar.vue` | 新增 | 上一页/下一页/页码信息；`Flows` 与 `CopyFlowModal` 两处真实复用 |
 
-复本行操作可用性（PRD 7.5、原型 `prototype.html:1133-1152`）：
+复本行操作可用性（PRD 7.5、原型 `prototype.html:1137-1161`）：
 
 | 复本状态 | 借出 | 还回 | 禁用 | 启用 | 修改 | 删除 | 流水 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -516,6 +548,7 @@ flowchart TD
 
 - `utils/bookValidation.mjs` 扩展：`validateLocation(value, copyNo)`、`validateOperator(value, label, required)`、`validateRemark(value)`、`validateFlowRange(from, to)`；移除 total/available 与数量相关校验。
 - 位置校验与 5.2 文案一致；改位置时末段针对现有编号，新增时针对 `nextCopyNo`。
+- 新增复本表单编号只读展示 `nextCopyNo`；提交遇 409「复本编号已更新，请刷新后重试」时重新加载书籍与复本（刷新 `nextCopyNo`）后由用户重试，不自动改用其他编号。
 - 借还弹窗提交前校验：至少选 1 个、≤100、操作人必填 1–50、备注≤200。
 - 流水页：起止必填、格式、起始≤结束、跨度≤92，非法时在查询区提示并阻止请求；服务端 400 同样展示 `message`。
 - `api/books.js` 统一 `extractError`；404（书籍/复本已被删除）提示后返回列表或刷新；网络异常通用提示。
@@ -607,7 +640,7 @@ flowchart TD
 }
 ```
 
-404 `图书不存在`。复本按 `copyNo` 升序。
+404 `图书不存在`。复本按 `copyNo` 升序。`nextCopyNo` = `books.last_copy_no + 1`：删除复本（含最高编号）后不回退，因此可能大于「现存最大复本编号 + 1」。
 
 #### POST /books/&lt;book_id&gt;/copies
 
@@ -623,7 +656,7 @@ flowchart TD
 {"status":"success","message":"新增复本成功","copy":{"id":"c9","bookId":"b2","copyNo":4,"location":"F1-Z18-S2-L5-5-4","status":"normal","remark":"封面轻微磨损","borrower":null}}
 ```
 
-错误：400 位置/备注/操作人；404 图书不存在；409 `复本编号已更新，请刷新后重试` / `复本编号已达上限`。
+错误：400 位置/备注/操作人；404 图书不存在；409 `复本编号已更新，请刷新后重试` / `复本编号已达上限`。服务端在事务内按 `last_copy_no + 1` 分配编号，请求位置末段必须等于该分配值；并发下编号被其他请求推进时返回 409，回滚不消耗编号。
 
 #### PUT /books/&lt;book_id&gt;/copies/&lt;copy_id&gt;
 
@@ -731,8 +764,10 @@ flowchart TD
 | 禁用复本借出/还回 | 借出列表不出现；直接请求失败「复本已禁用」；还回失败「复本已禁用，无法还回」 |
 | 借出中的复本禁用/删除 | 409，前端按钮同时禁用 |
 | 并发借出同一复本 | `BEGIN IMMEDIATE` + 条件 UPDATE，仅一次成功，其余「复本已在借出中」（AC-29） |
-| 并发新增复本 | 事务内分配编号；位置末段不一致返回 409 提示刷新（4.6.3） |
-| 删除最高编号后新增 | 按 4.6.2 口径取现存最大+1（可能与刚删除编号相同）；产品若要求严格不复用见附录 A |
+| 并发新增复本 | 事务内序列分配；位置末段与分配编号不一致返回 409 提示刷新，回滚不消耗编号（4.6.3） |
+| 删除最高编号后新增 | 取历史序列最大 +1，不复用已删除编号（AC-33，4.6.2） |
+| 删除全部复本后新增 | 序列保留，编号继续 +1（同 AC-33 口径） |
+| 删除书籍后同 ISBN 重建 | 书籍行与序列随删除消失，新书首个复本编号 1 |
 | 删除书籍存在借出中复本 | 单删 409；批删进入失败清单，其余继续（AC-25/27） |
 | 删除书籍/复本后的流水 | 快照保留，全局流水仍可查（AC-26）；复本流水接口因复本不存在返回 404 |
 | 迁移复本位置为空 | 列表显示 `-`；修改时位置必填并校验末段 |
@@ -759,6 +794,7 @@ flowchart TD
 | 新增 `CopyFormModal.vue` | 复本新增/修改共用同一表单与位置校验 |
 | 新增 `CopyStatusModal.vue` | 禁用/启用共用状态弹窗，字段不同 |
 | 新增 `utils/datetime.mjs` | 默认 92 天范围、跨度计算、时间展示在两处以上使用 |
+| 新增 `books.last_copy_no` 持久序列 | PRD v1.1 AC-33；原型 `lastCopyNo`（`prototype.html:570-594,1233`）同口径；用现有 books 表一列实现，不引入新表或中间件 |
 | 不新增 | 不引入 Pinia/Vuex、UI 组件库、ORM、pytest/新依赖、TypeScript 迁移 |
 
 ## 10. 风险、依赖与验证要求
@@ -773,7 +809,7 @@ flowchart TD
 | 并发借出/新增编号 | 重复借出、编号冲突 | 条件 UPDATE + `BEGIN IMMEDIATE`；`UNIQUE(book_id, copy_no)` 兜底；冲突返回可重试文案 |
 | 既有测试/前端语义变化 | 测试失败、旧客户端传数量 | 同步更新 `server/tests/test_books.py`、`client/tests/bookValidation.test.mjs`；数量字段忽略；开发阶段跑通全部单测 |
 | 时区 | 92 天窗口偏差 | 服务器本地时间统一存储与比较；部署默认 UTC+8，服务器与浏览器同时区；文档注明 |
-| 编号复用口径 | 与 PRD 措辞不一致 | 按 AC-05/原型（4.6.2）；产品若要求严格不复用按附录 A 调整 |
+| 编号序列偏差 | 手工改库/外部导入使 `last_copy_no` 低于现存编号 | 序列仅由 4.6.3 事务推进，迁移/种子一次正确写入，不提供修改序列入口；`UNIQUE(book_id, copy_no)` 兜底；以 `last_copy_no` 为准且只增不减 |
 | 无鉴权 | 操作人可伪造 | 产品已接受（PRD 11）；本期不扩大范围 |
 
 ### 10.2 依赖
@@ -786,11 +822,11 @@ flowchart TD
 
 | 层级 | 内容 | 命令/方式 |
 | --- | --- | --- |
-| 后端单测 | 书籍接口回归（去掉 total/available）、复本 CRUD、禁用/启用状态机、批量借还成功/失败、并发借出唯一、删除约束、流水生成与快照、92 天校验、迁移幂等 | `cd server && python3 -m unittest discover -s tests -v` |
+| 后端单测 | 书籍接口回归（去掉 total/available）、复本 CRUD、编号序列（删除最高/删除全部后再新增不复用，AC-33）、禁用/启用状态机、批量借还成功/失败、并发借出唯一、并发新增 409 不消耗编号、删除约束、流水生成与快照、92 天校验、迁移幂等 | `cd server && python3 -m unittest discover -s tests -v` |
 | 前端单测 | 位置格式/末段、操作人/备注、92 天范围与倒置、既有 ISBN/日期校验 | `cd client && npm test` |
-| 迁移验证 | 复制旧版 `books.db`（含 total/available）→ 启动 → 校验复本 1..N、前 available 在库、其余“历史数据”、位置空、无流水；重复启动数量不变 | 单测 + 手工 |
+| 迁移验证 | 复制旧版 `books.db`（含 total/available）→ 启动 → 校验复本 1..N、前 available 在库、其余“历史数据”、位置空、无流水、`last_copy_no=旧 total`；迁移后新增复本编号为 total+1；重复启动数量与序列不变 | 单测 + 手工 |
 | 性能 | 生成 10k 书/100k 复本/200k 流水，测书籍列表与全局流水 P95 | 脚本/手工 |
-| 联调/UI | `flask run --port=5001` + `npm run dev`，按 AC-01～AC-32 走查三个页面 | 浏览器 |
+| 联调/UI | `flask run --port=5001` + `npm run dev`，按 AC-01～AC-33 走查三个页面 | 浏览器 |
 
 ## 11. 需求覆盖核对
 
@@ -800,6 +836,7 @@ flowchart TD
 | AC-02、AC-30 | 4.4、5.3、6.2 |
 | AC-04 | 4.2、6.2、7.3 |
 | AC-05～AC-08 | 4.6、5.4、5.6、7.3 |
+| AC-33 | 4.1、4.6.2、4.6.3、5.4、7.3 |
 | AC-09～AC-16 | 5.5、6.2～6.4、7.3 borrow/return |
 | AC-17～AC-18 | 5.6、7.3 disable/enable |
 | AC-19 | 5.7、7.3 复本流水 |
@@ -820,28 +857,47 @@ FR-01～FR-12 均在上表与第 5、6 节有对应实现点；原型三类页�
 | 3 | 禁用原因与备注 | 原因覆盖备注，不保留原备注 | 采纳；启用不恢复旧备注 |
 | 4 | 批量借还上限 | 100 个复本 | 采纳；服务端与前端同时校验 |
 | 5 | 流水时区 | 部署本地时区（默认 UTC+8） | 采纳；本地时间字符串存储与比较，见 3.3 |
-| 6 | 复本编号复用 | 不复用 | 按 AC-05/原型实现“现存最大+1”；“删除后不回收”解释为不重排，差异与替代见 4.6.2/附录 A |
+| 6 | 复本编号复用 | 严格不复用（产品定稿 B） | 采纳；`books.last_copy_no` 持久序列，新增取 +1、删除不回退（4.6.2/4.6.3，AC-33） |
 | 7 | 迁移借出人 | “历史数据”，不生成历史流水 | 采纳；见 4.5 |
 
 ## 13. 对现有测试、脚本与文档的影响
 
 | 对象 | 影响 | 处理 |
 | --- | --- | --- |
-| `server/tests/test_books.py` | `payload()/put_body()` 含 total/available；数量借还、删除已借出书籍的用例与 PRD 冲突 | 开发阶段移除数量字段；数量借还用例改为复本借还；`test_delete_with_lent_allowed` 改为“借出中禁删”；补充复本/流水/迁移/并发用例 |
+| `server/tests/test_books.py` | `payload()/put_body()` 含 total/available；数量借还、删除已借出书籍的用例与 PRD 冲突 | 开发阶段移除数量字段；数量借还用例改为复本借还；`test_delete_with_lent_allowed` 改为“借出中禁删”；补充复本/流水/迁移/并发用例，新增编号序列用例（删除最高/全部后再新增、并发 409 不消耗）与迁移 `last_copy_no` 断言 |
 | `client/tests/bookValidation.test.mjs` | 含 total/available 与数量校验用例 | 移除对应用例，新增位置/操作人/备注/92 天用例 |
 | `docs/10011/test-scripts/*` | 旧数量借还契约 | 历史脚本不修改；本期由 QA 按 10012 用例重新编写，不复用旧契约 |
 | `README.md` 运行方式 | 不变 | 无需修改 |
-| `docs/10012/prd.md` | 7.4/12.3-6「不复用」与 AC-05 措辞冲突 | 架构不修改 PRD；建议产品修订措辞，设计已按 4.6.2 明确 |
+| `docs/10012/prd.md` | v1.1 已统一编号口径并新增 AC-33 | 无冲突；设计按 v1.1 实现，不修改 PRD |
 
 ## 14. 修订记录
 
 | 版本 | 日期 | 说明 |
 | --- | --- | --- |
-| v1.0 | 2026-12-14 | 首次设计：复本/流水数据模型与迁移、接口与并发、前端页面与交互、PRD 12.3 默认值确认。非返工，无变更摘要 |
+| v1.0 | 2026-12-14 | 首次设计：复本/流水数据模型与迁移、接口与并发、前端页面与交互、PRD 12.3 默认值确认。 |
+| v1.1 | 2026-12-14 | 返工修订：产品定稿 B，复本编号改为书籍级持久序列 `books.last_copy_no`（新增取 +1、删除不回收不复用、删书重建为 1）；同步 4.1/4.5/4.6.2/4.6.3/5.3/5.4/6.5/7.3/8/10/11/12/13，新增 AC-33 覆盖；附录 A 转为正式方案。前端交互与接口形状不变（仅编号语义与 409 刷新说明），影响见第 15 节。 |
 
-## 附录 A：严格不复用编号的替代实现（仅在产品确认后启用）
+## 15. 返工变更摘要（v1.1：编号严格不复用）及影响
 
-- `books` 增加 `last_copy_no INTEGER NOT NULL DEFAULT 0`（迁移时置为旧 `total`，新书为 0）。
-- 新增复本：事务内 `next = last_copy_no + 1`，`UPDATE books SET last_copy_no = next`，再插入复本；删除复本不改 `last_copy_no`。
-- `nextCopyNo` 返回 `last_copy_no + 1`；其余接口、前端与迁移逻辑不变。
-- 与 4.6.2 基线的差异仅限编号来源与该列；若确认采用，本设计其余章节无需调整。
+触发：需求决策人确认 Q1–Q8 后，产品答疑定稿复本编号为严格不复用（评论 #10053），PRD 更新至 v1.1（5.2/6.5/7.4-1/12.3-6、AC-05 统一，新增 AC-33），原型改为书籍级 `lastCopyNo`；协调器交接（评论 #10055）要求按 design.md 附录 A 增量修订。
+
+变更摘要：
+
+1. `books` 新增 `last_copy_no`（新书 0、迁移书旧 total、种子书 seed total）。
+2. 新增复本编号来源由「现存最大 +1」改为「`last_copy_no + 1`」，事务内推进序列；删除复本不改序列；删书随行删除，重建从 1 开始。
+3. `nextCopyNo` 改为 `last_copy_no + 1`；并发新增以 409 提示刷新，回滚不消耗编号。
+4. 覆盖新增 AC-33；原「措辞冲突」相关表述删除，附录 A 转为正式方案。
+
+影响范围：
+
+- 前端：`CopyFormModal` 编号只读展示 `nextCopyNo` 的语义说明与 409 刷新重试；其余页面、组件、路由与交互不变，不新增组件。
+- 后端：`books` 表、迁移、`insert_book`、`create_copy`、`GET .../copies` 的 `nextCopyNo`、`DELETE` 书籍；接口路径与请求/响应字段不变。
+- QA：新增 AC-33（删除最高编号后再新增）、删除全部复本后再新增、迁移后 `last_copy_no=旧 total`、并发新增 409 不消耗编号等用例；原用例不需按旧口径改写。
+
+## 附录 A：严格不复用编号实现（已采纳，并入 4.6.2/4.6.3）
+
+产品已定稿 B（评论 #10053，PRD v1.1/AC-33），原「仅在产品确认后启用」的替代方案已转为正式方案，正文 4.1/4.5/4.6.2/4.6.3 已按此实现：
+
+- `books.last_copy_no INTEGER NOT NULL DEFAULT 0`（迁移=旧 `total`，新书=0）。
+- 新增复本事务内 `next = last_copy_no + 1` → `UPDATE books SET last_copy_no = next` → 插入复本与流水；删除复本不改序列。
+- `nextCopyNo = last_copy_no + 1`；接口、前端与迁移逻辑随正文调整。
